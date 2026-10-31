@@ -68,3 +68,52 @@ export function initEjercicios() {
     }
   });
 }
+// Agrega esto dentro de tu módulo de ejercicios.js
+export function renderImportarJSON(container) {
+    const importCard = document.createElement('div');
+    importCard.className = 'card-apple p-4 mb-4';
+    importCard.innerHTML = `
+        <div class="flex items-center justify-between">
+            <div>
+                <h4 class="text-sm font-medium text-white">Importación Rápida</h4>
+                <p class="text-xs text-neutral-400">Carga tu archivo .json con ejercicios y rutinas</p>
+            </div>
+            <label class="cursor-pointer bg-neutral-800 hover:bg-neutral-700 text-white text-xs px-3 py-2 rounded-xl transition-all flex items-center gap-2 border border-neutral-700">
+                <span>📂 Seleccionar JSON</span>
+                <input type="file" id="jsonFileInput" accept=".json" class="hidden">
+            </label>
+        </div>
+    `;
+
+    // Escuchar el evento de cambio del input file
+    importCard.querySelector('#jsonFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async function(event) {
+            try {
+                const contenidoJSON = JSON.parse(event.target.result);
+                
+                const res = await fetch('/api/importar.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(contenidoJSON)
+                });
+                
+                const data = await res.json();
+                if (data.exito) {
+                    alert('¡Ejercicios y rutinas importados con éxito!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (err) {
+                alert('El archivo JSON no tiene un formato válido.');
+            }
+        };
+        reader.readAsText(file);
+    });
+
+    container.prepend(importCard);
+}
