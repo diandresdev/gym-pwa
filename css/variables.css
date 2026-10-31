@@ -1,0 +1,26 @@
+:root {
+  --bg: #000000;
+  --surface: #111111;
+  --surface-alt: #1c1c1e;
+  --text: #ffffff;
+  --text-muted: #8e8e93;
+  --border: #262626;
+  --accent: #ffffff;
+  --accent-text: #000000;
+  --nav-bg: rgba(17, 17, 17, 0.82);
+  --radius-card: 18px;
+  --radius-input: 12px;
+  --font-apple: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+}
+
+[data-theme="light"] {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface-alt: #efeff4;
+  --text: #000000;
+  --text-muted: #6e6e73;
+  --border: #d2d2d7;
+  --accent: #000000;
+  --accent-text: #ffffff;
+  --nav-bg: rgba(255, 255, 255, 0.85);
+}

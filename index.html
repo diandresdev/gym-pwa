@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gym Track PWA</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- VISTA DE ACCESO -->
+    <div id="auth-view" class="card" style="margin-top: 36px;">
+      <h1 style="margin-bottom: 4px;">Gym Track</h1>
+      <p class="muted" style="margin-bottom: 18px;">Entrenamiento minimalista</p>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="login">Entrar</button>
+        <button type="button" class="tab-btn" data-tab="registro">Crear Cuenta</button>
+        <button type="button" class="tab-btn" data-tab="recuperar">Recuperar</button>
+      </div>
+
+      <p id="auth-mensaje" class="muted" style="margin-bottom: 10px;"></p>
+
+      <form id="form-login">
+        <label class="muted">Correo electrónico</label>
+        <input type="email" id="login-correo" required placeholder="tu@correo.com" />
+        <label class="muted">Contraseña</label>
+        <input type="password" id="login-pass" required placeholder="••••••••" />
+        <button type="submit" class="btn">Iniciar Sesión</button>
+      </form>
+
+      <form id="form-registro" class="hidden">
+        <label class="muted">Nombre</label>
+        <input type="text" id="reg-nombre" required placeholder="Ej: Diego" />
+        <label class="muted">Correo electrónico</label>
+        <input type="email" id="reg-correo" required placeholder="tu@correo.com" />
+        <label class="muted">Contraseña</label>
+        <input type="password" id="reg-pass" required placeholder="••••••••" />
+        <label class="muted">Palabra secreta (para recuperar cuenta)</label>
+        <input type="text" id="reg-secreto" required placeholder="Ej: nombre de tu mascota" />
+        <button type="submit" class="btn">Registrarme</button>
+      </form>
+
+      <form id="form-recuperar" class="hidden">
+        <label class="muted">Correo registrado</label>
+        <input type="email" id="rec-correo" required placeholder="tu@correo.com" />
+        <label class="muted">Palabra secreta</label>
+        <input type="text" id="rec-secreto" required placeholder="Tu palabra secreta" />
+        <label class="muted">Nueva contraseña</label>
+        <input type="password" id="rec-pass" required placeholder="Nueva contraseña" />
+        <button type="submit" class="btn">Actualizar Contraseña</button>
+      </form>
+    </div>
+
+    <!-- VISTA PRINCIPAL DE LA APP -->
+    <div id="app-view" class="hidden">
+      <div class="top-bar">
+        <div>
+          <h2 id="saludo-usuario">Hola</h2>
+          <select id="selector-perfil" style="margin: 4px 0 0; padding: 6px 10px; font-size: 0.8rem;">
+            <option value="propio">Mi cuenta</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema">◐</button>
+          <button type="button" id="btn-salir" class="icon-btn" title="Cerrar sesión">✕</button>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 1: ENTRENAR HOY -->
+      <section id="sec-entrenar">
+        <div class="card">
+          <h3 id="titulo-entreno-hoy">Entrenamiento de Hoy</h3>
+          <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Inicia tu rutina programada para hoy</p>
+          <button type="button" id="btn-iniciar-entreno" class="btn">Empezar Entrenamiento</button>
+        </div>
+        <div id="contenedor-series-vivo"></div>
+        <button type="button" id="btn-guardar-sesion" class="btn hidden" style="margin-top: 12px;">
+          Finalizar y Guardar Entrenamiento
+        </button>
+      </section>
+
+      <!-- SECCIÓN 2: RUTINAS Y DÍAS -->
+      <section id="sec-rutinas" class="hidden">
+        <div class="card">
+          <h3>Crear Día de Rutina</h3>
+          <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
+          <select id="rutina-dia">
+            <option value="1">Lunes</option>
+            <option value="2">Martes</option>
+            <option value="3">Miércoles</option>
+            <option value="4">Jueves</option>
+            <option value="5">Viernes</option>
+            <option value="6">Sábado</option>
+            <option value="7">Domingo</option>
+          </select>
+          <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
+        </div>
+
+        <div class="card">
+          <h3>Asignar Ejercicio a Día</h3>
+          <select id="asig-rutina"></select>
+          <select id="asig-ejercicio"></select>
+          <label class="muted">Series objetivo</label>
+          <input type="number" id="asig-series" value="3" min="1" max="10" />
+          <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
+        </div>
+
+        <div id="lista-rutinas"></div>
+      </section>
+
+      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS -->
+      <section id="sec-ejercicios" class="hidden">
+        <div class="card">
+          <h3>Nuevo Ejercicio</h3>
+          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
+          <select id="ej-grupo">
+            <option value="Pecho">Pecho</option>
+            <option value="Espalda">Espalda</option>
+            <option value="Pierna">Pierna / Glúteo</option>
+            <option value="Hombro">Hombro</option>
+            <option value="Brazo">Brazo</option>
+          </select>
+          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
+        </div>
+        <div id="lista-ejercicios"></div>
+      </section>
+
+      <!-- SECCIÓN 4: PROGRESO, CSV Y COMPARTIR -->
+      <section id="sec-progreso" class="hidden">
+        <div class="card">
+          <h3>Progreso Mensual de Cargas</h3>
+          <select id="filtro-ejercicio-grafico"></select>
+          <canvas id="grafico-pesos" height="210"></canvas>
+        </div>
+
+        <div class="card">
+          <h3>Exportar Historial</h3>
+          <p class="muted" style="margin-bottom: 10px;">Descarga todas tus series registradas en un archivo CSV.</p>
+          <button type="button" id="btn-descargar-csv" class="btn btn-outline">Descargar CSV</button>
+        </div>
+
+        <div class="card">
+          <h3>Modo Compartido</h3>
+          <p class="muted" style="margin-bottom: 8px;">Autoriza a otro usuario por correo para ver tu progreso.</p>
+          <input type="email" id="compartir-correo" placeholder="Correo de la otra persona" />
+          <button type="button" id="btn-invitar" class="btn">Enviar Invitación</button>
+          <div id="lista-solicitudes" style="margin-top: 14px;"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- CRONÓMETRO FLOTANTE DE 2 MINUTOS -->
+  <div id="barra-cronometro" class="timer-banner hidden">
+    <span>Descanso: <strong id="tiempo-restante">02:00</strong></span>
+    <button type="button" id="btn-saltar-timer" class="btn btn-outline btn-sm" style="color: inherit;">Saltar</button>
+  </div>
+
+  <!-- BARRA DE NAVEGACIÓN INFERIOR -->
+  <nav id="nav-inferior" class="bottom-nav hidden">
+    <button type="button" class="nav-item active" data-sec="entrenar">Entrenar</button>
+    <button type="button" class="nav-item" data-sec="rutinas">Rutinas</button>
+    <button type="button" class="nav-item" data-sec="ejercicios">Ejercicios</button>
+    <button type="button" class="nav-item" data-sec="progreso">Progreso</button>
+  </nav>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
