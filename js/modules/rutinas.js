@@ -16,7 +16,6 @@ export async function cargarRutinas() {
   const rutinas = await peticionAPI(`rutinas.php?usuario_id=${targetId}`);
   const soloLectura = AppState.esModoLectura();
 
-  // Ocultar tarjetas de edición si vemos el perfil de otra persona
   const cardsEdicion = document.querySelectorAll('#sec-rutinas > .card');
   cardsEdicion.forEach(c => c.classList.toggle('hidden', soloLectura));
 
@@ -25,7 +24,11 @@ export async function cargarRutinas() {
 
   if (!rutinas.length) {
     selectRutina.innerHTML = `<option value="">Crea un día de rutina primero</option>`;
-    contenedor.innerHTML = `<div class="card"><p class="muted">No hay rutinas configuradas.</p></div>`;
+    contenedor.innerHTML = `
+      <div class="card" style="text-align: center; padding: 24px;">
+        <p class="muted" style="margin: 0;">No tienes rutinas configuradas aún.</p>
+      </div>
+    `;
     return;
   }
 
@@ -33,28 +36,46 @@ export async function cargarRutinas() {
     `<option value="${r.id}">${DIAS_NOMBRES[r.dia_semana]} - ${r.nombre}</option>`
   ).join('');
 
+  // Agrupamiento estilo iOS List Group
   contenedor.innerHTML = rutinas.map(r => {
     const listaEj = r.ejercicios.length
       ? r.ejercicios.map(e => `
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--border);">
+          <div class="list-item">
             <div>
-              <span>${e.nombre}</span>
-              <span class="muted" style="margin-left: 6px;">(${e.series_objetivo} series)</span>
+              <strong style="color: #ffffff; font-weight: 500;">${e.nombre}</strong>
+              <span class="muted" style="margin-left: 8px; font-size: 0.85rem;">(${e.series_objetivo} series)</span>
             </div>
-            ${!soloLectura ? `<button class="btn btn-outline btn-sm" data-quitar-asig="${e.asignacion_id}">✕</button>` : ''}
+            ${!soloLectura ? `
+              <button class="btn-borrar-text" style="padding: 4px 8px; font-size: 0.82rem;" data-quitar-asig="${e.asignacion_id}">
+                ✕ Quitar
+              </button>
+            ` : ''}
           </div>
         `).join('')
-      : `<p class="muted" style="margin-top: 8px;">Sin ejercicios asignados</p>`;
+      : `
+        <div class="list-item" style="justify-content: center; padding: 18px 20px;">
+          <span class="muted" style="font-size: 0.88rem;">Sin ejercicios asignados</span>
+        </div>
+      `;
 
     return `
-      <div class="card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <div class="list-group">
+        <!-- Cabecera de la Rutina -->
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
           <div>
-            <span class="muted">${DIAS_NOMBRES[r.dia_semana]}</span>
-            <h3>${r.nombre}</h3>
+            <span class="badge" style="background: rgba(255, 255, 255, 0.06); margin-bottom: 2px;">
+              ${DIAS_NOMBRES[r.dia_semana]}
+            </span>
+            <h3 style="margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; color: #ffffff;">${r.nombre}</h3>
           </div>
-          ${!soloLectura ? `<button class="btn btn-outline btn-sm" data-del-rutina="${r.id}">Eliminar</button>` : ''}
+          ${!soloLectura ? `
+            <button class="btn-borrar-text" data-del-rutina="${r.id}">
+              Eliminar
+            </button>
+          ` : ''}
         </div>
+        
+        <!-- Listado de Ejercicios -->
         ${listaEj}
       </div>
     `;
@@ -62,6 +83,7 @@ export async function cargarRutinas() {
 
   contenedor.querySelectorAll('[data-del-rutina]').forEach(btn => {
     btn.addEventListener('click', async () => {
+      if (!confirm('¿Seguro que deseas eliminar esta rutina? Se perderán las asignaciones de ejercicios.')) return;
       await peticionAPI('rutinas.php', 'POST', {
         accion: 'eliminar_rutina',
         rutina_id: btn.dataset.delRutina

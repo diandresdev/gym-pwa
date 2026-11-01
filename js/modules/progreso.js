@@ -35,27 +35,39 @@ export async function cargarHistorialResumen(rango = rangoActual) {
 
     const fechas = Object.keys(agrupadoPorDia);
     if (!fechas.length) {
-      contenedor.innerHTML = `<p class="muted" style="text-align: center; padding: 14px 0;">Aún no tienes entrenamientos registrados en ${rango === 'semana' ? 'esta semana' : 'este mes'}.</p>`;
+      contenedor.innerHTML = `
+        <div class="card" style="text-align: center; padding: 24px; border: none; background: rgba(255, 255, 255, 0.02);">
+          <p class="muted" style="margin: 0;">Aún no tienes entrenamientos registrados en ${rango === 'semana' ? 'esta semana' : 'este mes'}.</p>
+        </div>
+      `;
       return;
     }
 
+    // Renderizado del historial agrupado en listas unificadas
     contenedor.innerHTML = fechas.map(fecha => {
       const items = agrupadoPorDia[fecha];
       return `
-        <div class="historial-dia-card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <strong>🗓️ ${fecha}</strong>
-            <span class="badge">${items.length} ejercicios</span>
+        <div class="list-group" style="margin-bottom: 16px;">
+          <!-- Cabecera de fecha de entrenamiento -->
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
+            <strong style="color: #ffffff; font-size: 0.95rem;">🗓️ ${fecha}</strong>
+            <span class="badge" style="background: rgba(255, 255, 255, 0.06); font-size: 0.65rem;">
+              ${items.length} ej.
+            </span>
           </div>
+          
+          <!-- Lista de Ejercicios hechos ese día -->
           ${items.map(item => `
-            <div class="historial-ej-row">
+            <div class="list-item" style="padding: 14px 20px;">
               <div>
-                <strong>${item.ejercicio}</strong>
-                <span class="muted" style="font-size: 0.78rem; margin-left: 6px;">${item.grupo_muscular}</span>
+                <strong style="font-size: 0.95rem; color: #ffffff; display: block;">${item.ejercicio}</strong>
+                <div style="margin-top: 4px;">
+                  <span class="badge" style="font-size: 0.62rem; padding: 2px 6px;">${item.grupo_muscular}</span>
+                </div>
               </div>
               <div style="text-align: right;">
-                <strong>${item.total_series} series</strong>
-                <span class="muted" style="font-size: 0.78rem; display: block;">Máx: ${item.peso_max} kg</span>
+                <strong style="font-size: 0.95rem; color: #ffffff; display: block;">${item.total_series} series</strong>
+                <span class="muted" style="font-size: 0.78rem;">Máx: ${item.peso_max} kg</span>
               </div>
             </div>
           `).join('')}
@@ -63,7 +75,11 @@ export async function cargarHistorialResumen(rango = rangoActual) {
       `;
     }).join('');
   } catch (err) {
-    contenedor.innerHTML = `<p class="muted">No se pudo cargar el historial.</p>`;
+    contenedor.innerHTML = `
+      <div class="card" style="text-align: center; padding: 24px;">
+        <p class="muted" style="margin: 0; color: #ff453a;">No se pudo cargar el historial.</p>
+      </div>
+    `;
   }
 }
 
