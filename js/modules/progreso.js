@@ -2,8 +2,74 @@ import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 
 let instanciaGrafico = null;
+let rangoActual = 'semana';
+
+export async function cargarHistorialResumen(rango = rangoActual) {
+  rangoActual = rango;
+  const targetId = AppState.obtenerTargetId();
+  const contenedor = document.getElementById('contenedor-historial-fechas');
+  if (!contenedor) return;
+
+  try {
+    const filas = await peticionAPI(`progreso.php?accion=historial&rango=${rango}&usuario_id=${targetId}`);
+
+    const diasSet = new Set();
+    let sumaSeries = 0;
+    let sumaVolumen = 0;
+    const agrupadoPorDia = {};
+
+    filas.forEach(f => {
+      diasSet.add(f.fecha_dia);
+      sumaSeries += Number(f.total_series);
+      sumaVolumen += Number(f.volumen_total);
+
+      if (!agrupadoPorDia[f.fecha_dia]) {
+        agrupadoPorDia[f.fecha_dia] = [];
+      }
+      agrupadoPorDia[f.fecha_dia].push(f);
+    });
+
+    document.getElementById('stat-dias').textContent = diasSet.size;
+    document.getElementById('stat-series').textContent = sumaSeries;
+    document.getElementById('stat-volumen').textContent = Math.round(sumaVolumen).toLocaleString('es-PE');
+
+    const fechas = Object.keys(agrupadoPorDia);
+    if (!fechas.length) {
+      contenedor.innerHTML = `<p class="muted" style="text-align: center; padding: 14px 0;">Aún no tienes entrenamientos registrados en ${rango === 'semana' ? 'esta semana' : 'este mes'}.</p>`;
+      return;
+    }
+
+    contenedor.innerHTML = fechas.map(fecha => {
+      const items = agrupadoPorDia[fecha];
+      return `
+        <div class="historial-dia-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong>🗓️ ${fecha}</strong>
+            <span class="badge">${items.length} ejercicios</span>
+          </div>
+          ${items.map(item => `
+            <div class="historial-ej-row">
+              <div>
+                <strong>${item.ejercicio}</strong>
+                <span class="muted" style="font-size: 0.78rem; margin-left: 6px;">${item.grupo_muscular}</span>
+              </div>
+              <div style="text-align: right;">
+                <strong>${item.total_series} series</strong>
+                <span class="muted" style="font-size: 0.78rem; display: block;">Máx: ${item.peso_max} kg</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    contenedor.innerHTML = `<p class="muted">No se pudo cargar el historial.</p>`;
+  }
+}
 
 export async function actualizarGrafico() {
+  await cargarHistorialResumen(rangoActual);
+
   const select = document.getElementById('filtro-ejercicio-grafico');
   const ejercicioId = select.value;
   const canvas = document.getElementById('grafico-pesos');
@@ -40,19 +106,10 @@ export async function actualizarGrafico() {
     },
     options: {
       responsive: true,
-      plugins: {
-        legend: { display: false }
-      },
+      plugins: { legend: { display: false } },
       scales: {
-        x: {
-          ticks: { color: colorLinea },
-          grid: { color: colorGrilla }
-        },
-        y: {
-          ticks: { color: colorLinea },
-          grid: { color: colorGrilla },
-          beginAtZero: false
-        }
+        x: { ticks: { color: colorLinea }, grid: { color: colorGrilla } },
+        y: { ticks: { color: colorLinea }, grid: { color: colorGrilla }, beginAtZero: false }
       }
     }
   });
@@ -82,7 +139,6 @@ async function exportarHistorialCSV() {
       ].join(','))
     ];
 
-    // Prefijo BOM (\uFEFF) para que Excel reconozca tildes correctamente
     const blob = new Blob(['\uFEFF' + lineasCSV.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -100,4 +156,12 @@ async function exportarHistorialCSV() {
 export function initProgreso() {
   document.getElementById('filtro-ejercicio-grafico').addEventListener('change', actualizarGrafico);
   document.getElementById('btn-descargar-csv').addEventListener('click', exportarHistorialCSV);
+
+  document.querySelectorAll('[data-rango-hist]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-rango-hist]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      cargarHistorialResumen(btn.dataset.rangoHist);
+    });
+  });
 }

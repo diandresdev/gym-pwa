@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-  <div class="container">
+  <div class="container" style="padding-bottom: 95px;">
     <!-- VISTA DE ACCESO -->
     <div id="auth-view" class="card" style="margin-top: 36px;">
       <h1 style="margin-bottom: 4px;">Gym Track</h1>
@@ -74,18 +74,51 @@
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
             <div>
-              <h3 id="titulo-entreno-hoy">Entrenamiento de Hoy</h3>
-              <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Inicia tu rutina programada para hoy</p>
+              <span class="badge" id="badge-estado-entreno">Listo para entrenar</span>
+              <h3 id="titulo-entreno-hoy" style="margin-top: 8px; font-size: 1.3rem;">Entrenamiento de Hoy</h3>
+              <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Selecciona el día o inicia tu rutina programada</p>
             </div>
-            <button type="button" id="btn-cancelar-entreno" class="btn btn-outline btn-sm btn-danger hidden">
+            <button type="button" id="btn-cancelar-entreno" class="btn btn-danger btn-sm hidden">
               ✕ Salir
             </button>
           </div>
-          <button type="button" id="btn-iniciar-entreno" class="btn">Empezar Entrenamiento</button>
+
+          <!-- Selector rápido por si quieres entrenar la rutina de otro día -->
+          <div id="caja-selector-dia-entreno" style="margin-bottom: 10px;">
+            <label class="muted" style="font-size: 0.8rem;">¿Qué día de rutina quieres entrenar hoy?</label>
+            <select id="select-dia-entreno" style="margin-bottom: 6px;">
+              <option value="auto">Automático (Según el día de hoy)</option>
+              <option value="1">Lunes</option>
+              <option value="2">Martes</option>
+              <option value="3">Miércoles</option>
+              <option value="4">Jueves</option>
+              <option value="5">Viernes</option>
+              <option value="6">Sábado</option>
+              <option value="7">Domingo</option>
+            </select>
+          </div>
+
+          <!-- Barra de progreso en vivo -->
+          <div id="progreso-entreno-wrap" class="hidden" style="margin-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+              <span class="muted">Progreso de la sesión</span>
+              <strong id="texto-progreso-series">0/0 series</strong>
+            </div>
+            <div class="progress-bar-wrap">
+              <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <button type="button" id="btn-iniciar-entreno" class="btn">⚡ Empezar Entrenamiento</button>
         </div>
+
         <div id="contenedor-series-vivo"></div>
+
         <button type="button" id="btn-guardar-sesion" class="btn hidden" style="margin-top: 12px;">
-          Finalizar y Guardar Entrenamiento
+          ✓ Finalizar y Guardar Entrenamiento
+        </button>
+        <button type="button" id="btn-cancelar-entreno-abajo" class="btn btn-danger hidden" style="margin-top: 10px;">
+          ✕ Salir sin guardar entrenamiento
         </button>
       </section>
 
@@ -118,18 +151,24 @@
         <div id="lista-rutinas"></div>
       </section>
 
-      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS -->
+      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + IMPORTAR JSON -->
       <section id="sec-ejercicios" class="hidden">
-        <!-- TARJETA DE IMPORTACIÓN RÁPIDA JSON -->
-        <div id="card-importar-json" class="card" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-          <div>
-            <h3>Importación Rápida</h3>
-            <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga un archivo .json con ejercicios y rutinas</p>
+        <div id="card-importar-json" class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <h3>Importar en Lote (JSON)</h3>
+              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga ejercicios y rutinas de golpe sin escribir uno por uno</p>
+            </div>
           </div>
-          <label class="btn btn-outline btn-sm" style="cursor: pointer; white-space: nowrap; margin: 0;">
-            📂 Subir JSON
-            <input type="file" id="jsonFileInput" accept=".json" class="hidden" style="display: none;" />
-          </label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.85rem;">
+              📂 Subir .JSON
+              <input type="file" id="jsonFileInput" accept=".json" class="hidden" style="display: none;" />
+            </label>
+            <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.85rem;">
+              ⚡ Cargar Pack Base
+            </button>
+          </div>
         </div>
 
         <div id="card-nuevo-ejercicio" class="card">
@@ -147,8 +186,39 @@
         <div id="lista-ejercicios"></div>
       </section>
 
-      <!-- SECCIÓN 4: PROGRESO, CSV Y COMPARTIR -->
+      <!-- SECCIÓN 4: PROGRESO, HISTORIAL SEMANA/MES, CSV Y COMPARTIR -->
       <section id="sec-progreso" class="hidden">
+        <!-- NUEVO HISTORIAL SEMANAL Y MENSUAL -->
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3>Resumen de Actividad</h3>
+          </div>
+
+          <div class="tabs" style="margin-bottom: 14px;">
+            <button type="button" class="tab-btn active" data-rango-hist="semana">Esta Semana</button>
+            <button type="button" class="tab-btn" data-rango-hist="mes">Este Mes</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="muted" style="font-size: 0.72rem;">Días Activos</span>
+              <strong id="stat-dias">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="muted" style="font-size: 0.72rem;">Series Totales</span>
+              <strong id="stat-series">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="muted" style="font-size: 0.72rem;">Volumen (kg)</span>
+              <strong id="stat-volumen">0</strong>
+            </div>
+          </div>
+
+          <div id="contenedor-historial-fechas">
+            <p class="muted">Cargando tu historial...</p>
+          </div>
+        </div>
+
         <div class="card">
           <h3>Progreso Mensual de Cargas</h3>
           <select id="filtro-ejercicio-grafico"></select>
@@ -158,7 +228,7 @@
         <div class="card">
           <h3>Exportar Historial</h3>
           <p class="muted" style="margin-bottom: 10px;">Descarga todas tus series registradas en un archivo CSV.</p>
-          <button type="button" id="btn-descargar-csv" class="btn btn-outline">Descargar CSV</button>
+          <button type="button" id="btn-descargar-csv" class="btn btn-outline">📥 Descargar CSV</button>
         </div>
 
         <div class="card">
@@ -174,16 +244,28 @@
 
   <!-- CRONÓMETRO FLOTANTE DE 2 MINUTOS -->
   <div id="barra-cronometro" class="timer-banner hidden">
-    <span>Descanso: <strong id="tiempo-restante">02:00</strong></span>
+    <span>⏱️ Descanso: <strong id="tiempo-restante">02:00</strong></span>
     <button type="button" id="btn-saltar-timer" class="btn btn-outline btn-sm" style="color: inherit;">Saltar</button>
   </div>
 
-  <!-- BARRA DE NAVEGACIÓN INFERIOR -->
+  <!-- BARRA DE NAVEGACIÓN INFERIOR CON ÍCONOS -->
   <nav id="nav-inferior" class="bottom-nav hidden">
-    <button type="button" class="nav-item active" data-sec="entrenar">Entrenar</button>
-    <button type="button" class="nav-item" data-sec="rutinas">Rutinas</button>
-    <button type="button" class="nav-item" data-sec="ejercicios">Ejercicios</button>
-    <button type="button" class="nav-item" data-sec="progreso">Progreso</button>
+    <button type="button" class="nav-item active" data-sec="entrenar">
+      <span class="nav-icon">⚡</span>
+      <span>Entrenar</span>
+    </button>
+    <button type="button" class="nav-item" data-sec="rutinas">
+      <span class="nav-icon">📅</span>
+      <span>Rutinas</span>
+    </button>
+    <button type="button" class="nav-item" data-sec="ejercicios">
+      <span class="nav-icon">🏋️</span>
+      <span>Ejercicios</span>
+    </button>
+    <button type="button" class="nav-item" data-sec="progreso">
+      <span class="nav-icon">📈</span>
+      <span>Progreso</span>
+    </button>
   </nav>
 
   <script type="module" src="js/main.js"></script>

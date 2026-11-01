@@ -12,7 +12,6 @@ if ($accion === 'grafico') {
         responderJSON([]);
     }
 
-    // Obtiene el peso máximo levantado por cada mes en PostgreSQL
     $stmt = $pdo->prepare("
         SELECT TO_CHAR(fecha, 'YYYY-MM') AS mes, 
                MAX(peso) AS peso_maximo
@@ -22,6 +21,27 @@ if ($accion === 'grafico') {
         ORDER BY mes ASC
     ");
     $stmt->execute([$targetId, $ejercicioId]);
+    responderJSON($stmt->fetchAll());
+}
+
+if ($accion === 'historial') {
+    $rango = ($_GET['rango'] ?? 'semana') === 'mes' ? '30 days' : '7 days';
+
+    $stmt = $pdo->prepare("
+        SELECT TO_CHAR(h.fecha, 'YYYY-MM-DD') AS fecha_dia,
+               e.nombre AS ejercicio,
+               e.grupo_muscular,
+               COUNT(*) AS total_series,
+               MAX(h.peso) AS peso_max,
+               SUM(h.peso * h.repeticiones) AS volumen_total
+        FROM historial_series h
+        INNER JOIN ejercicios e ON e.id = h.ejercicio_id
+        WHERE h.usuario_id = ? 
+          AND h.fecha >= CURRENT_DATE - INTERVAL '$rango'
+        GROUP BY TO_CHAR(h.fecha, 'YYYY-MM-DD'), e.nombre, e.grupo_muscular
+        ORDER BY fecha_dia DESC, e.nombre ASC
+    ");
+    $stmt->execute([$targetId]);
     responderJSON($stmt->fetchAll());
 }
 

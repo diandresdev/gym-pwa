@@ -1,16 +1,16 @@
 <?php
-require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/auth_guard.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     responderJSON(["error" => "Método no permitido"], 405);
 }
 
+$usuario = exigirUsuario($pdo);
+$usuario_id = $usuario['id'];
 $input = leerBodyJSON();
-$usuario_id = $usuarioActual['id'];
 
 if (!isset($input['ejercicios']) && !isset($input['rutinas'])) {
-    responderJSON(["error" => "El JSON debe contener 'ejercicios' o 'rutinas'"], 400);
+    responderJSON(["error" => "El JSON no contiene ejercicios ni rutinas"], 400);
 }
 
 $mapaDias = [
@@ -21,7 +21,6 @@ $mapaDias = [
 try {
     $pdo->beginTransaction();
 
-    // 1. Importar ejercicios evitando duplicados del mismo usuario
     if (isset($input['ejercicios']) && is_array($input['ejercicios'])) {
         $stmtCheck = $pdo->prepare("SELECT id FROM ejercicios WHERE LOWER(nombre) = LOWER(?) AND usuario_id = ?");
         $stmtInsert = $pdo->prepare("INSERT INTO ejercicios (nombre, grupo_muscular, usuario_id) VALUES (?, ?, ?)");
@@ -38,9 +37,7 @@ try {
         }
     }
 
-    // 2. Importar rutinas y asignar sus ejercicios
     if (isset($input['rutinas']) && is_array($input['rutinas'])) {
-        // Detectar si la columna en la tabla rutinas se llama dia_semana o dia
         $colDia = 'dia_semana';
         $checkCol = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_name = 'rutinas' AND column_name = 'dia'");
         if ($checkCol && $checkCol->fetchColumn()) {
@@ -48,7 +45,7 @@ try {
         }
 
         foreach ($input['rutinas'] as $rutina) {
-            $diaRaw = strtolower(trim((string)($rutina['dia'] ?? '')));
+            $diaRaw = strtolower(trim((string)($rutina['dia'] ?? '1')));
             $diaNum = is_numeric($diaRaw) ? intval($diaRaw) : ($mapaDias[$diaRaw] ?? 1);
             $nombreRutina = trim($rutina['nombre_rutina'] ?? '');
 
@@ -82,6 +79,6 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    responderJSON(["error" => "Error al procesar el JSON: " . $e->getMessage()], 500);
+    responderJSON(["error" => "Error al importar: " . $e->getMessage()], 500);
 }
 ?>

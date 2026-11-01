@@ -6,6 +6,10 @@ import { iniciarCronometro, detenerCronometro, activarPantallaEncendida, liberar
 let estadoEntrenoVivo = null;
 
 function obtenerDiaSemanaISO() {
+  const selectDia = document.getElementById('select-dia-entreno');
+  if (selectDia && selectDia.value !== 'auto') {
+    return Number(selectDia.value);
+  }
   const dia = new Date().getDay();
   return dia === 0 ? 7 : dia;
 }
@@ -16,13 +20,42 @@ function guardarRespaldoLocal() {
   }
 }
 
-function actualizarBotonesCabecera(enCurso) {
+function actualizarInterfazEstado(enCurso) {
   const btnIniciar = document.getElementById('btn-iniciar-entreno');
   const btnCancelar = document.getElementById('btn-cancelar-entreno');
+  const btnCancelarAbajo = document.getElementById('btn-cancelar-entreno-abajo');
+  const cajaSelectorDia = document.getElementById('caja-selector-dia-entreno');
+  const wrapProgreso = document.getElementById('progreso-entreno-wrap');
+  const badgeEstado = document.getElementById('badge-estado-entreno');
   const soloLectura = AppState.esModoLectura();
 
   if (btnIniciar) btnIniciar.classList.toggle('hidden', enCurso);
+  if (cajaSelectorDia) cajaSelectorDia.classList.toggle('hidden', enCurso);
+  if (wrapProgreso) wrapProgreso.classList.toggle('hidden', !enCurso);
   if (btnCancelar) btnCancelar.classList.toggle('hidden', !enCurso || soloLectura);
+  if (btnCancelarAbajo) btnCancelarAbajo.classList.toggle('hidden', !enCurso || soloLectura);
+
+  if (badgeEstado) {
+    badgeEstado.textContent = enCurso ? '🔥 Entrenamiento en curso' : 'Listo para entrenar';
+  }
+}
+
+function actualizarBarraProgreso() {
+  if (!estadoEntrenoVivo || !estadoEntrenoVivo.ejercicios) return;
+  let total = 0;
+  let hechas = 0;
+  estadoEntrenoVivo.ejercicios.forEach(ej => {
+    ej.series.forEach(s => {
+      total++;
+      if (s.completada) hechas++;
+    });
+  });
+
+  const porcentaje = total > 0 ? Math.round((hechas / total) * 100) : 0;
+  const barra = document.getElementById('barra-progreso-series');
+  const texto = document.getElementById('texto-progreso-series');
+  if (barra) barra.style.width = `${porcentaje}%`;
+  if (texto) texto.textContent = `${hechas} de ${total} series (${porcentaje}%)`;
 }
 
 export async function verificarEntrenoPendiente() {
@@ -31,25 +64,24 @@ export async function verificarEntrenoPendiente() {
   const btnIniciar = document.getElementById('btn-iniciar-entreno');
 
   if (AppState.esModoLectura()) {
-    btnIniciar.textContent = 'Ver Rutina de Hoy';
-    btnIniciar.classList.remove('hidden');
+    btnIniciar.textContent = 'Ver Rutina del Día';
     btnGuardar.classList.add('hidden');
-    actualizarBotonesCabecera(false);
+    actualizarInterfazEstado(false);
     contenedor.innerHTML = '';
     return;
   }
 
-  btnIniciar.textContent = 'Empezar Entrenamiento';
+  btnIniciar.textContent = '⚡ Empezar Entrenamiento';
   const respaldo = Storage.obtenerEntrenoTemporal(AppState.usuario.id);
 
   if (respaldo && respaldo.ejercicios && respaldo.ejercicios.length) {
     estadoEntrenoVivo = respaldo;
     document.getElementById('titulo-entreno-hoy').textContent = respaldo.rutinaNombre;
-    document.getElementById('subtitulo-entreno-hoy').textContent = 'Sesión en curso restaurada';
-    actualizarBotonesCabecera(true);
+    document.getElementById('subtitulo-entreno-hoy').textContent = 'Sesión restaurada desde memoria local';
+    actualizarInterfazEstado(true);
     renderizarSeriesEnVivo();
   } else {
-    actualizarBotonesCabecera(false);
+    actualizarInterfazEstado(false);
   }
 }
 
@@ -62,34 +94,34 @@ export async function cancelarEntrenoActivo() {
   await liberarPantallaEncendida();
 
   document.getElementById('titulo-entreno-hoy').textContent = 'Entrenamiento de Hoy';
-  document.getElementById('subtitulo-entreno-hoy').textContent = 'Inicia tu rutina programada para hoy';
+  document.getElementById('subtitulo-entreno-hoy').textContent = 'Selecciona el día o inicia tu rutina programada';
   document.getElementById('contenedor-series-vivo').innerHTML = '';
   document.getElementById('btn-guardar-sesion').classList.add('hidden');
-  actualizarBotonesCabecera(false);
+  actualizarInterfazEstado(false);
 }
 
 export async function cargarEntrenoDelDia() {
   const targetId = AppState.obtenerTargetId();
-  const diaHoy = obtenerDiaSemanaISO();
+  const diaElegido = obtenerDiaSemanaISO();
 
   try {
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
     }
 
-    const datos = await peticionAPI(`entreno.php?usuario_id=${targetId}&dia_semana=${diaHoy}`);
+    const datos = await peticionAPI(`entreno.php?usuario_id=${targetId}&dia_semana=${diaElegido}`);
 
     if (!datos.rutina || !datos.ejercicios.length) {
-      document.getElementById('titulo-entreno-hoy').textContent = 'Día de Descanso';
-      document.getElementById('subtitulo-entreno-hoy').textContent = 'No tienes ejercicios programados para hoy en la pestaña Rutinas.';
+      document.getElementById('titulo-entreno-hoy').textContent = 'Día sin ejercicios';
+      document.getElementById('subtitulo-entreno-hoy').textContent = 'No hay ejercicios asignados a este día. Elige otro día arriba o asígnalos en Rutinas.';
       document.getElementById('contenedor-series-vivo').innerHTML = '';
       document.getElementById('btn-guardar-sesion').classList.add('hidden');
-      actualizarBotonesCabecera(false);
+      actualizarInterfazEstado(false);
       return;
     }
 
     document.getElementById('titulo-entreno-hoy').textContent = datos.rutina.nombre;
-    document.getElementById('subtitulo-entreno-hoy').textContent = 'Completa cada serie para iniciar los 2 min de descanso';
+    document.getElementById('subtitulo-entreno-hoy').textContent = 'Marca cada serie con (✓) para activar el descanso';
 
     estadoEntrenoVivo = {
       rutinaNombre: datos.rutina.nombre,
@@ -121,7 +153,7 @@ export async function cargarEntrenoDelDia() {
 
     await activarPantallaEncendida();
     guardarRespaldoLocal();
-    actualizarBotonesCabecera(true);
+    actualizarInterfazEstado(true);
     renderizarSeriesEnVivo();
   } catch (err) {
     alert(err.message);
@@ -139,14 +171,16 @@ function renderizarSeriesEnVivo() {
     return;
   }
 
+  actualizarBarraProgreso();
+
   contenedor.innerHTML = estadoEntrenoVivo.ejercicios.map((ej, ejIdx) => `
     <div class="card">
-      <div style="margin-bottom: 10px;">
-        <span class="muted">${ej.grupo_muscular}</span>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
         <h3>${ej.nombre}</h3>
+        <span class="badge">${ej.grupo_muscular}</span>
       </div>
 
-      <div class="serie-row muted" style="font-size: 0.75rem; font-weight: 600; text-align: center;">
+      <div class="serie-row muted" style="font-size: 0.74rem; font-weight: 600; text-align: center;">
         <span>Serie</span>
         <span>Peso (kg)</span>
         <span>Reps</span>
@@ -155,8 +189,8 @@ function renderizarSeriesEnVivo() {
       </div>
 
       ${ej.series.map((s, sIdx) => `
-        <div class="serie-item ${s.completada ? 'serie-completada' : ''}" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border);">
-          <p class="muted" style="font-size: 0.75rem; margin-bottom: 4px;">
+        <div class="serie-item ${s.completada ? 'serie-completada' : ''}">
+          <p class="muted" style="font-size: 0.74rem; margin-bottom: 4px;">
             Anterior: <strong>${s.texto_anterior}</strong>
           </p>
           <div class="serie-row">
@@ -168,7 +202,7 @@ function renderizarSeriesEnVivo() {
             <input type="number" min="0" max="5" placeholder="RIR" value="${s.rir}" 
               data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="rir" ${soloLectura ? 'disabled' : ''} />
             <button type="button" class="btn ${s.completada ? 'btn-check-done' : 'btn-outline'}" 
-              style="padding: 9px 0;" data-check-ej="${ejIdx}" data-check-serie="${sIdx}" ${soloLectura ? 'disabled' : ''}>
+              style="padding: 10px 0;" data-check-ej="${ejIdx}" data-check-serie="${sIdx}" ${soloLectura ? 'disabled' : ''}>
               ✓
             </button>
           </div>
@@ -236,15 +270,15 @@ async function finalizarYGuardarEntreno() {
     await liberarPantallaEncendida();
 
     document.getElementById('titulo-entreno-hoy').textContent = 'Entrenamiento de Hoy';
-    document.getElementById('subtitulo-entreno-hoy').textContent = 'Sesión guardada correctamente';
+    document.getElementById('subtitulo-entreno-hoy').textContent = '¡Última sesión registrada con éxito!';
     document.getElementById('contenedor-series-vivo').innerHTML = `
       <div class="card">
-        <h3>¡Entrenamiento Completado!</h3>
+        <h3>🎉 ¡Entrenamiento Completado!</h3>
         <p class="muted" style="margin-top: 6px;">${res.mensaje}</p>
       </div>
     `;
     document.getElementById('btn-guardar-sesion').classList.add('hidden');
-    actualizarBotonesCabecera(false);
+    actualizarInterfazEstado(false);
   } catch (err) {
     alert(err.message + ' — Tus series siguen a salvo en la memoria del teléfono.');
   }
@@ -254,4 +288,5 @@ export function initEntreno() {
   document.getElementById('btn-iniciar-entreno').addEventListener('click', cargarEntrenoDelDia);
   document.getElementById('btn-guardar-sesion').addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-cancelar-entreno')?.addEventListener('click', cancelarEntrenoActivo);
+  document.getElementById('btn-cancelar-entreno-abajo')?.addEventListener('click', cancelarEntrenoActivo);
 }
