@@ -1,5 +1,6 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
+import { escapeHTML as esc } from '../core/utils.js';
 
 export async function cargarDatosCompartidos() {
   const res = await peticionAPI('compartir.php');
@@ -9,10 +10,16 @@ export async function cargarDatosCompartidos() {
   // Llenar selector superior de cuentas
   const valorActual = AppState.perfilVistoId || AppState.usuario.id;
   selector.innerHTML = [
-    `<option value="${AppState.usuario.id}">Mi cuenta (${AppState.usuario.nombre})</option>`,
-    ...res.perfiles_disponibles.map(p => `<option value="${p.id}">Viendo a: ${p.nombre}</option>`)
+    `<option value="${esc(AppState.usuario.id)}">Mi cuenta (${esc(AppState.usuario.nombre)})</option>`,
+    ...res.perfiles_disponibles.map(p => `<option value="${esc(p.id)}">Viendo a: ${esc(p.nombre)}</option>`)
   ].join('');
   selector.value = String(valorActual);
+
+  // Si la cuenta que estaba viendo ya no está disponible (permiso revocado), volver a la mía
+  if (selector.value !== String(valorActual)) {
+    AppState.perfilVistoId = AppState.usuario.id;
+    selector.value = String(AppState.usuario.id);
+  }
 
   // Mostrar solicitudes pendientes por aprobar
   if (!res.solicitudes_pendientes.length) {
@@ -23,24 +30,28 @@ export async function cargarDatosCompartidos() {
   contenedorSol.innerHTML = res.solicitudes_pendientes.map(s => `
     <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--border);">
       <div>
-        <strong>${s.nombre}</strong>
-        <p class="muted">${s.correo} quiere compartir progreso</p>
+        <strong>${esc(s.nombre)}</strong>
+        <p class="muted">${esc(s.correo)} quiere compartir progreso</p>
       </div>
       <div style="display: flex; gap: 6px;">
-        <button class="btn btn-sm" data-sol="${s.solicitud_id}" data-dec="aceptar">Aceptar</button>
-        <button class="btn btn-outline btn-sm" data-sol="${s.solicitud_id}" data-dec="rechazar">✕</button>
+        <button class="btn btn-sm" data-sol="${esc(s.solicitud_id)}" data-dec="aceptar">Aceptar</button>
+        <button class="btn btn-outline btn-sm" data-sol="${esc(s.solicitud_id)}" data-dec="rechazar">✕</button>
       </div>
     </div>
   `).join('');
 
   contenedorSol.querySelectorAll('button[data-sol]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      await peticionAPI('compartir.php', 'POST', {
-        accion: 'responder',
-        solicitud_id: btn.dataset.sol,
-        decision: btn.dataset.dec
-      });
-      await cargarDatosCompartidos();
+      try {
+        await peticionAPI('compartir.php', 'POST', {
+          accion: 'responder',
+          solicitud_id: btn.dataset.sol,
+          decision: btn.dataset.dec
+        });
+        await cargarDatosCompartidos();
+      } catch (err) {
+        alert(err.message);
+      }
     });
   });
 }

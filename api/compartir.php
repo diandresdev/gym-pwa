@@ -36,7 +36,7 @@ if ($metodo === 'POST') {
     $accion = $input['accion'] ?? '';
 
     if ($accion === 'invitar') {
-        $correoDestino = strtolower(trim($input['correo'] ?? ''));
+        $correoDestino = strtolower(texto($input['correo'] ?? '', 120));
 
         if (!$correoDestino || $correoDestino === strtolower($usuario['correo'])) {
             responderJSON(["error" => "Ingresa el correo válido de otra cuenta"], 400);
@@ -62,12 +62,18 @@ if ($metodo === 'POST') {
 
     if ($accion === 'responder') {
         $solicitudId = (int)($input['solicitud_id'] ?? 0);
-        $decision = $input['decision'] ?? ''; // 'aceptar' o 'rechazar'
+        $decision = texto($input['decision'] ?? '', 20); // 'aceptar' o 'rechazar'
 
+        // Antes cualquier valor distinto de "aceptar" borraba la solicitud
+        if ($decision !== 'aceptar' && $decision !== 'rechazar') {
+            responderJSON(["error" => "Decisión no válida"], 400);
+        }
+
+        // Solo se puede responder a solicitudes pendientes dirigidas a mí
         $stmtSol = $pdo->prepare("
-            SELECT id, propietario_id, invitado_id 
-            FROM permisos_compartidos 
-            WHERE id = ? AND propietario_id = ?
+            SELECT id, propietario_id, invitado_id
+            FROM permisos_compartidos
+            WHERE id = ? AND propietario_id = ? AND estado = 'pendiente'
         ");
         $stmtSol->execute([$solicitudId, $usuario['id']]);
         $sol = $stmtSol->fetch();
@@ -77,29 +83,33 @@ if ($metodo === 'POST') {
         }
 
         if ($decision === 'aceptar') {
-            $pdo->beginTransaction();
-            // Aprueba que el invitado vea mi cuenta
-            $upd = $pdo->prepare("UPDATE permisos_compartidos SET estado = 'aceptado' WHERE id = ?");
-            $upd->execute([$solicitudId]);
+            try {
+                $pdo->beginTransaction();
+                // Aprueba que el invitado vea mi cuenta
+                $upd = $pdo->prepare("UPDATE permisos_compartidos SET estado = 'aceptado' WHERE id = ?");
+                $upd->execute([$solicitudId]);
 
-            // Habilita el acceso mutuo para que yo también vea la suya
-            $mutuo = $pdo->prepare("
-                INSERT INTO permisos_compartidos (propietario_id, invitado_id, estado)
-                VALUES (?, ?, 'aceptado')
-                ON CONFLICT (propietario_id, invitado_id) 
-                DO UPDATE SET estado = 'aceptado'
-            ");
-            $mutuo->execute([$sol['invitado_id'], $sol['propietario_id']]);
-            $pdo->commit();
+                // Habilita el acceso mutuo para que yo también vea la suya
+                $mutuo = $pdo->prepare("
+                    INSERT INTO permisos_compartidos (propietario_id, invitado_id, estado)
+                    VALUES (?, ?, 'aceptado')
+                    ON CONFLICT (propietario_id, invitado_id)
+                    DO UPDATE SET estado = 'aceptado'
+                ");
+                $mutuo->execute([$sol['invitado_id'], $sol['propietario_id']]);
+                $pdo->commit();
+            } catch (PDOException $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $e;
+            }
 
             responderJSON(["mensaje" => "Vínculo compartido activado"]);
-        } else {
-            $del = $pdo->prepare("DELETE FROM permisos_compartidos WHERE id = ?");
-            $del->execute([$solicitudId]);
-            responderJSON(["mensaje" => "Solicitud rechazada"]);
         }
+
+        $del = $pdo->prepare("DELETE FROM permisos_compartidos WHERE id = ?");
+        $del->execute([$solicitudId]);
+        responderJSON(["mensaje" => "Solicitud rechazada"]);
     }
 }
 
 responderJSON(["error" => "Acción no válida"], 400);
-?>

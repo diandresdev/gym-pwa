@@ -6,7 +6,10 @@
   <title>Gym Track PWA</title>
   <link rel="stylesheet" href="css/main.css" />
   <link rel="manifest" href="manifest.json" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <meta name="theme-color" content="#000000" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div class="container">
@@ -37,9 +40,9 @@
         <label class="muted">Correo electrónico</label>
         <input type="email" id="reg-correo" required placeholder="tu@correo.com" />
         <label class="muted">Contraseña</label>
-        <input type="password" id="reg-pass" required placeholder="••••••••" />
+        <input type="password" id="reg-pass" required minlength="8" placeholder="Mínimo 8 caracteres" />
         <label class="muted">Palabra secreta (para recuperar cuenta)</label>
-        <input type="text" id="reg-secreto" required placeholder="Ej: nombre de tu mascota" />
+        <input type="text" id="reg-secreto" required minlength="4" placeholder="Ej: nombre de tu mascota" />
         <button type="submit" class="btn">Registrarme</button>
       </form>
 
@@ -49,7 +52,7 @@
         <label class="muted">Palabra secreta</label>
         <input type="text" id="rec-secreto" required placeholder="Tu palabra secreta" />
         <label class="muted">Nueva contraseña</label>
-        <input type="password" id="rec-pass" required placeholder="Nueva contraseña" />
+        <input type="password" id="rec-pass" required minlength="8" placeholder="Mínimo 8 caracteres" />
         <button type="submit" class="btn">Actualizar Contraseña</button>
       </form>
     </div>
@@ -113,7 +116,7 @@
 
       <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS -->
       <section id="sec-ejercicios" class="hidden">
-        <div class="card">
+        <div class="card" data-edicion>
           <h3>Nuevo Ejercicio</h3>
           <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
           <select id="ej-grupo">
@@ -123,7 +126,24 @@
             <option value="Hombro">Hombro</option>
             <option value="Brazo">Brazo</option>
           </select>
+          <select id="ej-equipo">
+            <option value="Peso libre">Peso libre</option>
+            <option value="Barra">Barra</option>
+            <option value="Mancuernas">Mancuernas</option>
+            <option value="Máquina">Máquina</option>
+            <option value="Polea">Polea</option>
+            <option value="Peso corporal">Peso corporal</option>
+          </select>
           <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
+        </div>
+
+        <div class="card" data-edicion>
+          <h3>Importar desde JSON</h3>
+          <p class="muted" style="margin-bottom: 10px;">Carga ejercicios y rutinas de una sola vez. Si algo ya existe, no se duplica.</p>
+          <label class="btn btn-outline" style="display: block; text-align: center; cursor: pointer;">
+            Seleccionar archivo .json
+            <input type="file" id="archivo-importar" accept=".json,application/json" style="display: none;" />
+          </label>
         </div>
         <div id="lista-ejercicios"></div>
       </section>
@@ -144,7 +164,7 @@
 
         <div class="card">
           <h3>Modo Compartido</h3>
-          <p class="muted" style="margin-bottom: 8px;">Autoriza a otro usuario por correo para ver tu progreso.</p>
+          <p class="muted" style="margin-bottom: 8px;">Invita a otro usuario por correo. Si acepta, ambos podrán ver el progreso del otro (solo lectura).</p>
           <input type="email" id="compartir-correo" placeholder="Correo de la otra persona" />
           <button type="button" id="btn-invitar" class="btn">Enviar Invitación</button>
           <div id="lista-solicitudes" style="margin-top: 14px;"></div>

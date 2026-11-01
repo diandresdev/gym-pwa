@@ -1,11 +1,13 @@
 import { AppState } from './state.js';
+import { Storage } from './storage.js';
 
 export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
   const headers = {
     'Content-Type': 'application/json'
   };
 
-  if (AppState.token) {
+  const teniaSesion = Boolean(AppState.token);
+  if (teniaSesion) {
     headers['Authorization'] = `Bearer ${AppState.token}`;
   }
 
@@ -18,12 +20,33 @@ export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
     opciones.body = JSON.stringify(body);
   }
 
-  const respuesta = await fetch(`./api/${endpoint}`, opciones);
-  const datos = await respuesta.json();
-
-  if (!respuesta.ok) {
-    throw new Error(datos.error || 'Error en la comunicación con el servidor');
+  let respuesta;
+  try {
+    respuesta = await fetch(`./api/${endpoint}`, opciones);
+  } catch (_) {
+    throw new Error('Sin conexión con el servidor. Revisa tu internet.');
   }
 
-  return datos;
+  // Si el servidor responde algo que no es JSON (p. ej. una página de error), no explotar
+  let datos = null;
+  try {
+    datos = await respuesta.json();
+  } catch (_) {
+    datos = null;
+  }
+
+  // Sesión vencida o cerrada desde otro dispositivo: volver a la pantalla de acceso
+  if (respuesta.status === 401 && teniaSesion) {
+    Storage.borrarSesion();
+    AppState.token = null;
+    AppState.usuario = null;
+    AppState.perfilVistoId = null;
+    window.dispatchEvent(new Event('sesion-expirada'));
+  }
+
+  if (!respuesta.ok) {
+    throw new Error((datos && datos.error) || 'Error en la comunicación con el servidor');
+  }
+
+  return datos ?? {};
 }

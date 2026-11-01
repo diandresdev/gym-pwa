@@ -9,6 +9,7 @@ export async function actualizarGrafico() {
   const canvas = document.getElementById('grafico-pesos');
 
   if (!ejercicioId || !canvas) return;
+  if (typeof Chart === 'undefined') return; // sin internet no carga la librería del gráfico
 
   const targetId = AppState.obtenerTargetId();
   const datos = await peticionAPI(`progreso.php?accion=grafico&usuario_id=${targetId}&ejercicio_id=${ejercicioId}`);
@@ -58,6 +59,13 @@ export async function actualizarGrafico() {
   });
 }
 
+// Escapa comillas y neutraliza fórmulas (=, +, -, @) para que Excel no las ejecute
+function celdaCSV(valor) {
+  let t = String(valor ?? '');
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return `"${t.replace(/"/g, '""')}"`;
+}
+
 async function exportarHistorialCSV() {
   try {
     const targetId = AppState.obtenerTargetId();
@@ -73,8 +81,8 @@ async function exportarHistorialCSV() {
       cabeceras.join(','),
       ...filas.map(f => [
         f.fecha,
-        `"${f.ejercicio.replace(/"/g, '""')}"`,
-        `"${f.grupo_muscular}"`,
+        celdaCSV(f.ejercicio),
+        celdaCSV(f.grupo_muscular),
         f.numero_serie,
         f.peso,
         f.repeticiones,

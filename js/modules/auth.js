@@ -92,7 +92,11 @@ export function initAuth(alIniciarSesion) {
     }
   });
 
-  document.getElementById('btn-salir').addEventListener('click', () => {
+  document.getElementById('btn-salir').addEventListener('click', async () => {
+    // Invalida el token también en el servidor (antes solo se borraba en el teléfono)
+    try {
+      await peticionAPI('auth.php', 'POST', { accion: 'logout' });
+    } catch (_) {}
     Storage.borrarSesion();
     AppState.usuario = null;
     AppState.token = null;

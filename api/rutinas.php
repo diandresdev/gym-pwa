@@ -8,16 +8,16 @@ if ($metodo === 'GET') {
     $targetId = obtenerUsuarioObjetivo($pdo, $usuario, $_GET['usuario_id'] ?? null);
 
     $stmt = $pdo->prepare("
-        SELECT id, nombre, dia_semana 
-        FROM rutinas 
-        WHERE usuario_id = ? 
+        SELECT id, nombre, dia_semana
+        FROM rutinas
+        WHERE usuario_id = ?
         ORDER BY dia_semana ASC, id ASC
     ");
     $stmt->execute([$targetId]);
     $rutinas = $stmt->fetchAll();
 
     $stmtDetalle = $pdo->prepare("
-        SELECT re.id AS asignacion_id, re.ejercicio_id, e.nombre, e.grupo_muscular, 
+        SELECT re.id AS asignacion_id, re.ejercicio_id, e.nombre, e.grupo_muscular,
                re.series_objetivo, re.descanso_segundos, re.orden
         FROM rutina_ejercicios re
         INNER JOIN ejercicios e ON e.id = re.ejercicio_id
@@ -29,16 +29,17 @@ if ($metodo === 'GET') {
         $stmtDetalle->execute([$r['id']]);
         $r['ejercicios'] = $stmtDetalle->fetchAll();
     }
+    unset($r);
 
     responderJSON($rutinas);
 }
 
 if ($metodo === 'POST') {
     $input = leerBodyJSON();
-    $accion = $input['accion'] ?? '';
+    $accion = texto($input['accion'] ?? '', 30);
 
     if ($accion === 'crear_rutina') {
-        $nombre = trim($input['nombre'] ?? '');
+        $nombre = texto($input['nombre'] ?? '', 100);
         $dia = (int)($input['dia_semana'] ?? 1);
 
         if (!$nombre || $dia < 1 || $dia > 7) {
@@ -46,8 +47,8 @@ if ($metodo === 'POST') {
         }
 
         $stmt = $pdo->prepare("
-            INSERT INTO rutinas (usuario_id, nombre, dia_semana) 
-            VALUES (?, ?, ?) 
+            INSERT INTO rutinas (usuario_id, nombre, dia_semana)
+            VALUES (?, ?, ?)
             RETURNING id, nombre, dia_semana
         ");
         $stmt->execute([$usuario['id'], $nombre, $dia]);
@@ -59,11 +60,18 @@ if ($metodo === 'POST') {
         $ejercicioId = (int)($input['ejercicio_id'] ?? 0);
         $series = (int)($input['series_objetivo'] ?? 3);
 
-        // Verifica que la rutina pertenezca al usuario autenticado
+        if ($series < 1 || $series > 20) {
+            responderJSON(["error" => "Las series deben estar entre 1 y 20"], 400);
+        }
+
+        // La rutina Y el ejercicio deben pertenecer al usuario autenticado
         $check = $pdo->prepare("SELECT id FROM rutinas WHERE id = ? AND usuario_id = ?");
         $check->execute([$rutinaId, $usuario['id']]);
         if (!$check->fetch()) {
             responderJSON(["error" => "Rutina no encontrada o sin permiso"], 403);
+        }
+        if (!ejercicioEsDelUsuario($pdo, $ejercicioId, $usuario['id'])) {
+            responderJSON(["error" => "Ejercicio no encontrado o sin permiso"], 403);
         }
 
         $stmt = $pdo->prepare("
@@ -77,6 +85,7 @@ if ($metodo === 'POST') {
 
     if ($accion === 'eliminar_rutina') {
         $rutinaId = (int)($input['rutina_id'] ?? 0);
+        // ON DELETE CASCADE: se borran también los ejercicios asignados a la rutina (el historial no)
         $stmt = $pdo->prepare("DELETE FROM rutinas WHERE id = ? AND usuario_id = ?");
         $stmt->execute([$rutinaId, $usuario['id']]);
         responderJSON(["mensaje" => "Rutina eliminada"]);
@@ -85,7 +94,7 @@ if ($metodo === 'POST') {
     if ($accion === 'quitar_ejercicio') {
         $asignacionId = (int)($input['asignacion_id'] ?? 0);
         $stmt = $pdo->prepare("
-            DELETE FROM rutina_ejercicios 
+            DELETE FROM rutina_ejercicios
             WHERE id = ? AND rutina_id IN (SELECT id FROM rutinas WHERE usuario_id = ?)
         ");
         $stmt->execute([$asignacionId, $usuario['id']]);
@@ -94,4 +103,3 @@ if ($metodo === 'POST') {
 }
 
 responderJSON(["error" => "Acción no válida"], 400);
-?>

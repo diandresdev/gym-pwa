@@ -39,4 +39,3 @@ if ($accion === 'csv') {
 }
 
 responderJSON(["error" => "Acción de progreso no válida"], 400);
-?>

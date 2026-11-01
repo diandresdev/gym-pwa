@@ -7,6 +7,7 @@ import { initTimer } from './modules/timer.js';
 import { initEntreno, verificarEntrenoPendiente } from './modules/entreno.js';
 import { initProgreso, actualizarGrafico } from './modules/progreso.js';
 import { initCompartir, cargarDatosCompartidos } from './modules/compartir.js';
+import { initImportar } from './modules/importar.js';
 
 export async function recargarDatosApp() {
   await cargarDatosCompartidos();
@@ -55,6 +56,16 @@ document.addEventListener('DOMContentLoaded', () => {
   initEntreno();
   initProgreso();
   initCompartir(recargarDatosApp);
+  initImportar(recargarDatosApp);
+
+  // Si el servidor dice que la sesión ya no vale, volver al login
+  window.addEventListener('sesion-expirada', () => {
+    document.getElementById('app-view').classList.add('hidden');
+    document.getElementById('nav-inferior').classList.add('hidden');
+    document.getElementById('auth-view').classList.remove('hidden');
+    const msg = document.getElementById('auth-mensaje');
+    if (msg) msg.textContent = 'Tu sesión expiró. Inicia sesión de nuevo.';
+  });
 
   const sesionGuardada = Storage.obtenerSesion();
   if (sesionGuardada && sesionGuardada.token && sesionGuardada.usuario) {
@@ -62,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     AppState.usuario = sesionGuardada.usuario;
     AppState.perfilVistoId = sesionGuardada.usuario.id;
     aplicarTema(sesionGuardada.usuario.tema_oscuro);
-    mostrarPantallaPrincipal();
+    mostrarPantallaPrincipal().catch(() => {});
   }
 
   if ('serviceWorker' in navigator) {

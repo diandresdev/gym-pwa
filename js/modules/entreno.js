@@ -1,6 +1,7 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { Storage } from '../core/storage.js';
+import { escapeHTML as esc } from '../core/utils.js';
 import { iniciarCronometro, detenerCronometro, activarPantallaEncendida, liberarPantallaEncendida } from './timer.js';
 
 let estadoEntrenoVivo = null;
@@ -21,6 +22,13 @@ export async function verificarEntrenoPendiente() {
   const btnGuardar = document.getElementById('btn-guardar-sesion');
   const btnIniciar = document.getElementById('btn-iniciar-entreno');
 
+  // Limpiar lo que se estaba mostrando (si venías de ver a otra persona, no se mezcla)
+  estadoEntrenoVivo = null;
+  contenedor.innerHTML = '';
+  btnGuardar.classList.add('hidden');
+  document.getElementById('titulo-entreno-hoy').textContent = 'Entrenamiento de Hoy';
+  document.getElementById('subtitulo-entreno-hoy').textContent = 'Inicia tu rutina programada para hoy';
+
   if (AppState.esModoLectura()) {
     btnIniciar.textContent = 'Ver Rutina de Hoy';
     btnGuardar.classList.add('hidden');
@@ -33,13 +41,18 @@ export async function verificarEntrenoPendiente() {
 
   if (respaldo && respaldo.ejercicios && respaldo.ejercicios.length) {
     estadoEntrenoVivo = respaldo;
-    document.getElementById('titulo-entreno-hoy').textContent = respaldo.rutinaNombre;
+    document.getElementById('titulo-entreno-hoy').textContent = respaldo.rutinaNombre || 'Entrenamiento';
     document.getElementById('subtitulo-entreno-hoy').textContent = 'Sesión restaurada desde la memoria local';
     renderizarSeriesEnVivo();
   }
 }
 
 export async function cargarEntrenoDelDia() {
+  if (estadoEntrenoVivo && !AppState.esModoLectura()) {
+    const hayAnotado = estadoEntrenoVivo.ejercicios.some(ej => ej.series.some(s => s.completada || s.repeticiones));
+    if (hayAnotado && !confirm('Ya tienes un entrenamiento en curso. ¿Reiniciarlo y perder lo anotado?')) return;
+  }
+
   const targetId = AppState.obtenerTargetId();
   const diaHoy = obtenerDiaSemanaISO();
 
@@ -112,8 +125,8 @@ function renderizarSeriesEnVivo() {
   contenedor.innerHTML = estadoEntrenoVivo.ejercicios.map((ej, ejIdx) => `
     <div class="card">
       <div style="margin-bottom: 10px;">
-        <span class="muted">${ej.grupo_muscular}</span>
-        <h3>${ej.nombre}</h3>
+        <span class="muted">${esc(ej.grupo_muscular)}</span>
+        <h3>${esc(ej.nombre)}</h3>
       </div>
 
       <div class="serie-row muted" style="font-size: 0.75rem; font-weight: 600; text-align: center;">
@@ -127,15 +140,15 @@ function renderizarSeriesEnVivo() {
       ${ej.series.map((s, sIdx) => `
         <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border);">
           <p class="muted" style="font-size: 0.75rem; margin-bottom: 4px;">
-            Anterior: <strong>${s.texto_anterior}</strong>
+            Anterior: <strong>${esc(s.texto_anterior)}</strong>
           </p>
           <div class="serie-row">
             <strong style="text-align: center;">#${s.numero_serie}</strong>
-            <input type="number" step="0.5" placeholder="kg" value="${s.peso}" 
+            <input type="number" step="0.5" placeholder="kg" value="${esc(s.peso)}" 
               data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="peso" ${soloLectura ? 'disabled' : ''} />
-            <input type="number" placeholder="reps" value="${s.repeticiones}" 
+            <input type="number" placeholder="reps" value="${esc(s.repeticiones)}" 
               data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="repeticiones" ${soloLectura ? 'disabled' : ''} />
-            <input type="number" min="0" max="5" placeholder="RIR" value="${s.rir}" 
+            <input type="number" min="0" max="5" placeholder="RIR" value="${esc(s.rir)}" 
               data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="rir" ${soloLectura ? 'disabled' : ''} />
             <button type="button" class="btn ${s.completada ? '' : 'btn-outline'}" 
               style="padding: 9px 0;" data-check-ej="${ejIdx}" data-check-serie="${sIdx}" ${soloLectura ? 'disabled' : ''}>
@@ -210,7 +223,7 @@ async function finalizarYGuardarEntreno() {
     document.getElementById('contenedor-series-vivo').innerHTML = `
       <div class="card">
         <h3>¡Entrenamiento Completado!</h3>
-        <p class="muted" style="margin-top: 6px;">${res.mensaje}</p>
+        <p class="muted" style="margin-top: 6px;">${esc(res.mensaje)}</p>
       </div>
     `;
     document.getElementById('btn-guardar-sesion').classList.add('hidden');
