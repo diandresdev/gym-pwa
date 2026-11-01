@@ -72,8 +72,15 @@
       <!-- SECCIÓN 1: ENTRENAR HOY -->
       <section id="sec-entrenar">
         <div class="card">
-          <h3 id="titulo-entreno-hoy">Entrenamiento de Hoy</h3>
-          <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Inicia tu rutina programada para hoy</p>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+            <div>
+              <h3 id="titulo-entreno-hoy">Entrenamiento de Hoy</h3>
+              <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Inicia tu rutina programada para hoy</p>
+            </div>
+            <button type="button" id="btn-cancelar-entreno" class="btn btn-outline btn-sm btn-danger hidden">
+              ✕ Salir
+            </button>
+          </div>
           <button type="button" id="btn-iniciar-entreno" class="btn">Empezar Entrenamiento</button>
         </div>
         <div id="contenedor-series-vivo"></div>
@@ -113,7 +120,19 @@
 
       <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS -->
       <section id="sec-ejercicios" class="hidden">
-        <div class="card">
+        <!-- TARJETA DE IMPORTACIÓN RÁPIDA JSON -->
+        <div id="card-importar-json" class="card" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <h3>Importación Rápida</h3>
+            <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga un archivo .json con ejercicios y rutinas</p>
+          </div>
+          <label class="btn btn-outline btn-sm" style="cursor: pointer; white-space: nowrap; margin: 0;">
+            📂 Subir JSON
+            <input type="file" id="jsonFileInput" accept=".json" class="hidden" style="display: none;" />
+          </label>
+        </div>
+
+        <div id="card-nuevo-ejercicio" class="card">
           <h3>Nuevo Ejercicio</h3>
           <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
           <select id="ej-grupo">
