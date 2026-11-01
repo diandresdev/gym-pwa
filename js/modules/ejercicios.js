@@ -63,9 +63,17 @@ const PLANTILLA_BASE = {
   ]
 };
 
+// Evita que nombres con <, >, &, comillas rompan el HTML o inyecten scripts (XSS)
+function escaparHTML(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
 export async function cargarEjercicios() {
   const targetId = AppState.obtenerTargetId();
-  const ejercicios = await peticionAPI(`ejercicios.php?usuario_id=${targetId}`);
+  const respuesta = await peticionAPI(`ejercicios.php?usuario_id=${targetId}`);
+  const ejercicios = Array.isArray(respuesta) ? respuesta : [];
   const soloLectura = AppState.esModoLectura();
 
   const cardCrear = document.getElementById('card-nuevo-ejercicio');
@@ -78,7 +86,10 @@ export async function cargarEjercicios() {
   const selectGrafico = document.getElementById('filtro-ejercicio-grafico');
 
   if (!ejercicios.length) {
-    contenedor.innerHTML = `<div class="card"><p class="muted">No hay ejercicios registrados aún. Usa "⚡ Cargar Pack Base" arriba para empezar al toque.</p></div>`;
+    const mensajeVacio = soloLectura
+      ? 'Este usuario aún no tiene ejercicios registrados.'
+      : 'No hay ejercicios registrados aún. Usa "⚡ Pack Base" arriba para empezar al toque.';
+    contenedor.innerHTML = `<div class="card"><p class="muted">${mensajeVacio}</p></div>`;
     selectAsignar.innerHTML = `<option value="">Crea un ejercicio primero</option>`;
     selectGrafico.innerHTML = `<option value="">Sin ejercicios</option>`;
     return;
@@ -87,24 +98,31 @@ export async function cargarEjercicios() {
   contenedor.innerHTML = ejercicios.map(ej => `
     <div class="card" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px;">
       <div>
-        <strong>${ej.nombre}</strong>
-        <div style="margin-top: 4px;"><span class="badge">${ej.grupo_muscular}</span></div>
+        <strong>${escaparHTML(ej.nombre)}</strong>
+        <div style="margin-top: 4px;"><span class="badge">${escaparHTML(ej.grupo_muscular)}</span></div>
       </div>
-      ${!soloLectura ? `<button class="btn btn-outline btn-sm" data-del-ej="${ej.id}">Borrar</button>` : ''}
+      ${!soloLectura ? `<button type="button" class="btn btn-outline btn-sm" data-del-ej="${escaparHTML(ej.id)}">Borrar</button>` : ''}
     </div>
   `).join('');
 
-  const opcionesHTML = ejercicios.map(ej => `<option value="${ej.id}">${ej.nombre} (${ej.grupo_muscular})</option>`).join('');
+  const opcionesHTML = ejercicios
+    .map(ej => `<option value="${escaparHTML(ej.id)}">${escaparHTML(ej.nombre)} (${escaparHTML(ej.grupo_muscular)})</option>`)
+    .join('');
   selectAsignar.innerHTML = opcionesHTML;
   selectGrafico.innerHTML = opcionesHTML;
 
   contenedor.querySelectorAll('[data-del-ej]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      await peticionAPI('ejercicios.php', 'POST', {
-        accion: 'eliminar',
-        id: btn.dataset.delEj
-      });
-      await cargarEjercicios();
+      try {
+        await peticionAPI('ejercicios.php', 'POST', {
+          accion: 'eliminar',
+          id: btn.dataset.delEj
+        });
+        await cargarEjercicios();
+        await cargarRutinas(); // las rutinas pueden haber usado ese ejercicio
+      } catch (err) {
+        alert('No se pudo borrar el ejercicio: ' + err.message);
+      }
     });
   });
 }
@@ -118,18 +136,19 @@ async function enviarJSONImportacion(contenidoJSON) {
 
 export function initEjercicios() {
   document.getElementById('btn-limpiar-todo')?.addEventListener('click', async () => {
-      if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
-      
-      try {
-        const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
-        alert(data.mensaje || 'Datos eliminados correctamente.');
-        await cargarEjercicios();
-        await cargarRutinas();
-      } catch (err) {
-        alert('Error al limpiar: ' + err.message);
-      }
-    });
-  document.getElementById('btn-crear-ejercicio').addEventListener('click', async () => {
+    if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
+
+    try {
+      const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
+      alert(data.mensaje || 'Datos eliminados correctamente.');
+      await cargarEjercicios();
+      await cargarRutinas();
+    } catch (err) {
+      alert('Error al limpiar: ' + err.message);
+    }
+  });
+
+  document.getElementById('btn-crear-ejercicio')?.addEventListener('click', async () => {
     const inputNombre = document.getElementById('ej-nombre');
     const selectGrupo = document.getElementById('ej-grupo');
     const nombre = inputNombre.value.trim();
@@ -150,20 +169,36 @@ export function initEjercicios() {
   });
 
   document.getElementById('jsonFileInput')?.addEventListener('change', (e) => {
-    const file = e.target.files[0];
+    const input = e.target;
+    const file = input.files[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = async function(event) {
+
+    reader.onload = async function (event) {
+      let contenidoJSON;
       try {
-        const contenidoJSON = JSON.parse(event.target.result);
+        contenidoJSON = JSON.parse(event.target.result);
+      } catch (err) {
+        alert('El archivo no es un JSON válido: ' + err.message);
+        input.value = '';
+        return;
+      }
+
+      try {
         await enviarJSONImportacion(contenidoJSON);
       } catch (err) {
         alert('Error al importar JSON: ' + err.message);
       } finally {
-        e.target.value = '';
+        input.value = '';
       }
     };
+
+    reader.onerror = function () {
+      alert('No se pudo leer el archivo.');
+      input.value = '';
+    };
+
     reader.readAsText(file);
   });
 
