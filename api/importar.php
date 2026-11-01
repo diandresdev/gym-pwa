@@ -9,8 +9,24 @@ $usuario = exigirUsuario($pdo);
 $usuario_id = $usuario['id'];
 $input = leerBodyJSON();
 
-if (!isset($input['ejercicios']) && !isset($input['rutinas'])) {
-    responderJSON(["error" => "El JSON no contiene ejercicios ni rutinas"], 400);
+if (!is_array($input) || empty($input)) {
+    responderJSON(["error" => "El archivo JSON está vacío o no es válido"], 400);
+}
+
+// Si el JSON es un arreglo directo [...], detectar si son ejercicios o rutinas
+$listaEjercicios = $input['ejercicios'] ?? $input['exercises'] ?? [];
+$listaRutinas = $input['rutinas'] ?? $input['entrenamientos'] ?? $input['dias'] ?? $input['workouts'] ?? [];
+
+if (empty($listaEjercicios) && empty($listaRutinas) && isset($input[0]) && is_array($input[0])) {
+    if (isset($input[0]['ejercicios']) || isset($input[0]['dia']) || isset($input[0]['dia_semana'])) {
+        $listaRutinas = $input;
+    } elseif (isset($input[0]['nombre'])) {
+        $listaEjercicios = $input;
+    }
+}
+
+if (empty($listaEjercicios) && empty($listaRutinas)) {
+    responderJSON(["error" => "Estructura no reconocida. Incluye 'ejercicios' o 'rutinas' en tu JSON."], 400);
 }
 
 $mapaDias = [
@@ -21,50 +37,59 @@ $mapaDias = [
 try {
     $pdo->beginTransaction();
 
-    if (isset($input['ejercicios']) && is_array($input['ejercicios'])) {
-        $stmtCheck = $pdo->prepare("SELECT id FROM ejercicios WHERE LOWER(nombre) = LOWER(?) AND usuario_id = ?");
-        $stmtInsert = $pdo->prepare("INSERT INTO ejercicios (nombre, grupo_muscular, usuario_id) VALUES (?, ?, ?)");
+    $stmtBuscarEj = $pdo->prepare("SELECT id FROM ejercicios WHERE LOWER(nombre) = LOWER(?) AND usuario_id = ? LIMIT 1");
+    $stmtCrearEj = $pdo->prepare("INSERT INTO ejercicios (nombre, grupo_muscular, usuario_id) VALUES (?, ?, ?) RETURNING id");
 
-        foreach ($input['ejercicios'] as $ej) {
-            $nombre = trim($ej['nombre'] ?? '');
-            $grupo = trim($ej['grupo_muscular'] ?? 'Pecho');
-            if ($nombre !== '') {
-                $stmtCheck->execute([$nombre, $usuario_id]);
-                if (!$stmtCheck->fetchColumn()) {
-                    $stmtInsert->execute([$nombre, $grupo, $usuario_id]);
-                }
-            }
+    // Función interna para obtener o crear un ejercicio al instante
+    $obtenerOCrearEjercicio = function($nombre, $grupo) use ($stmtBuscarEj, $stmtCrearEj, $usuario_id) {
+        $stmtBuscarEj->execute([$nombre, $usuario_id]);
+        $id = $stmtBuscarEj->fetchColumn();
+        if (!$id) {
+            $stmtCrearEj->execute([$nombre, $grupo ?: 'General', $usuario_id]);
+            $id = $stmtCrearEj->fetchColumn();
+        }
+        return $id;
+    };
+
+    // 1. Importar ejercicios sueltos
+    foreach ($listaEjercicios as $ej) {
+        $nombre = trim($ej['nombre'] ?? $ej['name'] ?? '');
+        $grupo = trim($ej['grupo_muscular'] ?? $ej['grupo'] ?? $ej['musculo'] ?? 'Pecho');
+        if ($nombre !== '') {
+            $obtenerOCrearEjercicio($nombre, $grupo);
         }
     }
 
-    if (isset($input['rutinas']) && is_array($input['rutinas'])) {
+    // 2. Importar rutinas (y auto-crear sus ejercicios si no existen)
+    if (!empty($listaRutinas)) {
         $colDia = 'dia_semana';
         $checkCol = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_name = 'rutinas' AND column_name = 'dia'");
         if ($checkCol && $checkCol->fetchColumn()) {
             $colDia = 'dia';
         }
 
-        foreach ($input['rutinas'] as $rutina) {
-            $diaRaw = strtolower(trim((string)($rutina['dia'] ?? '1')));
+        $stmtRut = $pdo->prepare("INSERT INTO rutinas (usuario_id, {$colDia}, nombre) VALUES (?, ?, ?) RETURNING id");
+        $stmtAsig = $pdo->prepare("INSERT INTO rutina_ejercicios (rutina_id, ejercicio_id, series_objetivo) VALUES (?, ?, ?)");
+
+        foreach ($listaRutinas as $rutina) {
+            $diaRaw = strtolower(trim((string)($rutina['dia'] ?? $rutina['dia_semana'] ?? '1')));
             $diaNum = is_numeric($diaRaw) ? intval($diaRaw) : ($mapaDias[$diaRaw] ?? 1);
-            $nombreRutina = trim($rutina['nombre_rutina'] ?? '');
+            $nombreRutina = trim($rutina['nombre_rutina'] ?? $rutina['nombre'] ?? $rutina['rutina'] ?? '');
 
             if ($nombreRutina !== '') {
-                $stmtRut = $pdo->prepare("INSERT INTO rutinas (usuario_id, {$colDia}, nombre) VALUES (?, ?, ?) RETURNING id");
                 $stmtRut->execute([$usuario_id, $diaNum, $nombreRutina]);
                 $rutinaId = $stmtRut->fetchColumn();
 
-                if ($rutinaId && isset($rutina['ejercicios']) && is_array($rutina['ejercicios'])) {
-                    $stmtAsig = $pdo->prepare("
-                        INSERT INTO rutina_ejercicios (rutina_id, ejercicio_id, series_objetivo)
-                        SELECT ?, id, ? FROM ejercicios WHERE LOWER(nombre) = LOWER(?) AND usuario_id = ?
-                        LIMIT 1
-                    ");
-                    foreach ($rutina['ejercicios'] as $item) {
-                        $nombreEj = trim($item['nombre'] ?? '');
-                        $series = intval($item['series_objetivo'] ?? 3);
+                $ejerciciosRutina = $rutina['ejercicios'] ?? $rutina['exercises'] ?? [];
+                if ($rutinaId && is_array($ejerciciosRutina)) {
+                    foreach ($ejerciciosRutina as $item) {
+                        $nombreEj = trim($item['nombre'] ?? $item['ejercicio'] ?? '');
+                        $grupoEj = trim($item['grupo_muscular'] ?? $item['grupo'] ?? 'General');
+                        $series = intval($item['series_objetivo'] ?? $item['series'] ?? 3);
+
                         if ($nombreEj !== '') {
-                            $stmtAsig->execute([$rutinaId, $series, $nombreEj, $usuario_id]);
+                            $ejercicioId = $obtenerOCrearEjercicio($nombreEj, $grupoEj);
+                            $stmtAsig->execute([$rutinaId, $ejercicioId, $series]);
                         }
                     }
                 }
@@ -79,6 +104,6 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    responderJSON(["error" => "Error al importar: " . $e->getMessage()], 500);
+    responderJSON(["error" => "Error en base de datos: " . $e->getMessage()], 500);
 }
 ?>
