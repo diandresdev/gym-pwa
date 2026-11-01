@@ -1,45 +1,57 @@
-const CACHE_NAME = 'gym-track-v1';
+const CACHE_NAME = 'gym-track-v2.0'; // Cambia este número si alguna vez necesitas forzar un borrado manual extremo
 const ASSETS = [
-  './',
-  './index.html',
-  './css/main.css',
-  './css/variables.css',
-  './css/components.css',
-  './js/main.js',
-  './js/core/state.js',
-  './js/core/storage.js',
-  './js/core/api.js',
-  './js/modules/auth.js',
-  './js/modules/ejercicios.js',
-  './js/modules/rutinas.js',
-  './js/modules/entreno.js',
-  './js/modules/timer.js',
-  './js/modules/progreso.js',
-  './js/modules/compartir.js'
+  '/',
+  '/index.html',
+  '/css/main.css',
+  '/css/components.css',
+  '/css/variables.css',
+  '/js/main.js'
 ];
 
-self.addEventListener('install', event => {
+// 1. Instalar y forzar el control inmediato
+self.addEventListener('install', (event) => {
+  self.skipWaiting(); // Obliga al nuevo Service Worker a activarse al instante
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
-  self.skipWaiting();
 });
 
-self.addEventListener('activate', event => {
+// 2. Limpiar cachés viejos al activarse
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys.map((key) => {
+          if (key !== CACHE_NAME) {
+            return caches.delete(key);
+          }
+        })
+      );
+    })
   );
-  self.clients.claim();
+  return self.clients.claim(); // Toma el control de todas las ventanas abiertas
 });
 
-self.addEventListener('fetch', event => {
-  if (event.request.url.includes('/api/')) {
-    return; // Las peticiones a PHP y NeonDB siempre van por red
-  }
+// 3. Estrategia: Network First (Red primero, Caché de respaldo)
+self.addEventListener('fetch', (event) => {
+  // Ignorar peticiones a la API (PHP) para que siempre sean en vivo
+  if (event.request.url.includes('/api/')) return;
 
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request))
+    fetch(event.request)
+      .then((networkResponse) => {
+        // Si hay red y responde bien, actualizamos el caché silenciosamente
+        if (networkResponse && networkResponse.status === 200) {
+          const responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseToCache);
+          });
+        }
+        return networkResponse;
+      })
+      .catch(() => {
+        // Si no hay red (offline), devolvemos lo que hay en caché
+        return caches.match(event.request);
+      })
   );
 });

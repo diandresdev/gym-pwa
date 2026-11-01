@@ -46,6 +46,7 @@ function configurarNavegacion() {
   });
 }
 
+// Inicialización de la App
 document.addEventListener('DOMContentLoaded', () => {
   configurarNavegacion();
   initAuth(mostrarPantallaPrincipal);
@@ -64,8 +65,26 @@ document.addEventListener('DOMContentLoaded', () => {
     aplicarTema(sesionGuardada.usuario.tema_oscuro);
     mostrarPantallaPrincipal();
   }
+}); // <-- Aquí se cerró correctamente el DOMContentLoaded
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-});
+// Registro del Service Worker y Gatillo de Actualización Automática
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        console.log('ServiceWorker registrado con éxito');
+        registration.update();
+      })
+      .catch((err) => {
+        console.log('Error al registrar ServiceWorker: ', err);
+      });
+  });
+
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!refreshing) {
+      refreshing = true;
+      window.location.reload();
+    }
+  });
+}
