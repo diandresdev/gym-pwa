@@ -1,45 +1,88 @@
-/* VARIABLES Y GENERAL (Asegura consistencia iOS) */
 :root {
   --radius-card: 22px;
   --radius-input: 14px;
-  --shadow-subtle: 0 8px 30px rgba(0, 0, 0, 0.3);
+  --shadow-subtle: 0 8px 30px rgba(0, 0, 0, 0.25);
   --font-apple: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 body {
   font-family: var(--font-apple);
-  background-color: #000000; /* Fondo negro profundo */
-  color: #ffffff;
   -webkit-font-smoothing: antialiased;
 }
 
-/* 1. TARJETAS MODERNAS (Sin bordes duros, con sombras de elevación) */
-.card {
-  background: #1c1c1e; /* Color sutil de Apple */
-  border: none !important;
-  border-radius: var(--radius-card);
-  padding: 20px;
-  margin-bottom: 18px;
-  box-shadow: var(--shadow-subtle);
-  transition: transform 0.15s ease;
+/* Cabecera superior reparada */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-top: 8px;
 }
 
-/* 2. GRUPOS DE LISTAS ESTILO iOS (Agrupa elementos de forma continua) */
-.list-group {
-  background: #1c1c1e;
+.top-bar select {
+  width: auto;
+  margin: 6px 0 0;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  border-radius: 999px;
+}
+
+.icon-btn {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background-color 0.2s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+/* Tarjetas principales */
+.card {
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.04);
   border-radius: var(--radius-card);
-  margin-bottom: 20px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-subtle);
+}
+
+/* Grupos de listas estilo iOS */
+.list-group {
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: var(--radius-card);
+  margin-bottom: 18px;
   box-shadow: var(--shadow-subtle);
   overflow: hidden;
+}
+
+.list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border);
 }
 
 .list-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  transition: background-color 0.2s ease;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  transition: background-color 0.15s ease;
 }
 
 .list-item:last-child {
@@ -47,38 +90,37 @@ body {
 }
 
 .list-item:active {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: rgba(255, 255, 255, 0.03);
 }
 
-/* 3. INPUTS Y SELECTS (Estilo translúcido y orgánico) */
+/* Inputs y Selects */
 input, select {
   width: 100%;
-  background: #2c2c2e !important;
-  color: #ffffff !important;
-  border: 1px solid transparent !important;
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid transparent;
   border-radius: var(--radius-input);
-  padding: 14px 16px;
+  padding: 13px 15px;
   font-size: 0.95rem;
   margin-top: 6px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   outline: none;
   box-sizing: border-box;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 input:focus, select:focus {
-  border-color: rgba(255, 255, 255, 0.15) !important;
-  background: #3a3a3c !important;
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
-/* 4. BOTONES (Fuerza y feedback táctil) */
+/* Botones */
 .btn {
   width: 100%;
-  background: #ffffff;
-  color: #000000;
+  background: var(--accent);
+  color: var(--accent-text);
   border: none;
   border-radius: var(--radius-input);
-  padding: 15px 20px;
+  padding: 14px 18px;
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
@@ -95,23 +137,15 @@ input:focus, select:focus {
 }
 
 .btn-outline {
-  background: #2c2c2e;
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.btn-outline:active {
-  background: #3a3a3c;
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 
 .btn-danger {
-  background: rgba(255, 69, 58, 0.15) !important;
-  border: 1px solid rgba(255, 69, 58, 0.2) !important;
+  background: rgba(255, 69, 58, 0.14) !important;
+  border: 1px solid rgba(255, 69, 58, 0.25) !important;
   color: #ff453a !important;
-}
-
-.btn-danger:active {
-  background: rgba(255, 69, 58, 0.25) !important;
 }
 
 .btn-sm {
@@ -121,39 +155,56 @@ input:focus, select:focus {
   border-radius: 10px;
 }
 
-/* Botón discreto de texto para eliminar */
 .btn-borrar-text {
-  background: transparent;
+  background: rgba(255, 69, 58, 0.1);
   color: #ff453a;
   border: none;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
   padding: 6px 12px;
   cursor: pointer;
   border-radius: 8px;
-  transition: background-color 0.2s, opacity 0.15s;
+  transition: background-color 0.2s, transform 0.1s;
 }
 
 .btn-borrar-text:active {
-  background: rgba(255, 69, 58, 0.1);
-  opacity: 0.8;
+  background: rgba(255, 69, 58, 0.2);
+  transform: scale(0.95);
 }
 
-/* 5. INSIGNIAS (Badges de grupo muscular) */
+.btn-icon-remove {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  font-size: 0.95rem;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-icon-remove:active {
+  background: rgba(255, 69, 58, 0.15);
+  color: #ff453a;
+}
+
+/* Insignias */
 .badge {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 8px;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  background: #2c2c2e;
-  color: #aeaeae;
-  border: none;
+  background: var(--surface-alt);
+  color: var(--text-muted);
 }
 
-/* 6. SERIES Y ENTRENAMIENTOS */
+/* Series en vivo */
 .serie-row {
   display: grid;
   grid-template-columns: 36px 1fr 1fr 64px 46px;
@@ -174,27 +225,26 @@ input:focus, select:focus {
   padding: 12px;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
   transition: all 0.2s ease;
 }
 
 .serie-item.serie-completada {
-  border-color: rgba(48, 209, 88, 0.3) !important;
-  background: rgba(48, 209, 88, 0.05) !important;
+  border-color: rgba(48, 209, 88, 0.35) !important;
+  background: rgba(48, 209, 88, 0.06) !important;
 }
 
 .btn-check-done {
   background: #30d158 !important;
   color: #ffffff !important;
-  border-color: #30d158 !important;
   box-shadow: 0 4px 12px rgba(48, 209, 88, 0.25);
 }
 
-/* 7. BARRA DE PROGRESO */
+/* Barra de progreso */
 .progress-bar-wrap {
   width: 100%;
   height: 6px;
-  background: #2c2c2e;
+  background: var(--surface-alt);
   border-radius: 999px;
   overflow: hidden;
   margin: 12px 0 4px;
@@ -207,7 +257,27 @@ input:focus, select:focus {
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* 8. DOCK INFERIOR (Estilo flotante e iOS) */
+/* Cronómetro flotante */
+.timer-banner {
+  position: fixed;
+  bottom: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 440px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 16px;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  z-index: 90;
+}
+
+/* Dock inferior flotante */
 .bottom-nav {
   position: fixed;
   bottom: 16px;
@@ -215,15 +285,15 @@ input:focus, select:focus {
   transform: translateX(-50%);
   width: calc(100% - 28px);
   max-width: 440px;
-  background: rgba(28, 28, 30, 0.85); /* Traslúcido */
+  background: var(--nav-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
   border-radius: 24px;
   display: flex;
   justify-content: space-around;
   padding: 8px 6px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
   z-index: 100;
 }
 
@@ -231,7 +301,7 @@ input:focus, select:focus {
   flex: 1;
   background: none;
   border: none;
-  color: #8e8e93;
+  color: var(--text-muted);
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
@@ -241,19 +311,19 @@ input:focus, select:focus {
   gap: 4px;
   padding: 8px 4px;
   border-radius: 16px;
-  transition: all 0.25s ease;
+  transition: all 0.2s ease;
 }
 
 .nav-item .nav-icon {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   line-height: 1;
-  filter: grayscale(1) opacity(0.6);
-  transition: all 0.25s ease;
+  filter: grayscale(1) opacity(0.65);
+  transition: all 0.2s ease;
 }
 
 .nav-item.active {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  background: var(--surface-alt);
 }
 
 .nav-item.active .nav-icon {
@@ -261,10 +331,10 @@ input:focus, select:focus {
   transform: translateY(-1px);
 }
 
-/* 9. TABS Y HISTORIAL */
+/* Tabs y Estadísticas */
 .tabs {
   display: flex;
-  background: #2c2c2e;
+  background: var(--surface-alt);
   border-radius: 14px;
   padding: 3px;
   margin-bottom: 18px;
@@ -273,7 +343,7 @@ input:focus, select:focus {
 .tab-btn {
   flex: 1;
   background: transparent;
-  color: #8e8e93;
+  color: var(--text-muted);
   border: none;
   padding: 9px 12px;
   border-radius: 11px;
@@ -284,8 +354,8 @@ input:focus, select:focus {
 }
 
 .tab-btn.active {
-  background: #1c1c1e;
-  color: #ffffff;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .stats-grid {
@@ -296,7 +366,7 @@ input:focus, select:focus {
 }
 
 .stat-box {
-  background: #2c2c2e;
+  background: var(--surface-alt);
   border-radius: 14px;
   padding: 12px 8px;
   text-align: center;
@@ -305,26 +375,6 @@ input:focus, select:focus {
 .stat-box strong {
   display: block;
   font-size: 1.2rem;
-  color: #ffffff;
+  color: var(--text);
   margin-top: 2px;
-}
-
-.historial-dia-card {
-  background: #1c1c1e;
-  border-radius: var(--radius-card);
-  padding: 18px;
-  margin-bottom: 12px;
-  box-shadow: var(--shadow-subtle);
-}
-
-.historial-ej-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.historial-ej-row:first-of-type {
-  border-top: none;
 }
