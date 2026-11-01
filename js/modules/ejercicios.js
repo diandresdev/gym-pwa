@@ -63,7 +63,6 @@ const PLANTILLA_BASE = {
   ]
 };
 
-// Evita que nombres con <, >, &, comillas rompan el HTML o inyecten scripts (XSS)
 function escaparHTML(valor) {
   return String(valor ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -89,19 +88,32 @@ export async function cargarEjercicios() {
     const mensajeVacio = soloLectura
       ? 'Este usuario aún no tiene ejercicios registrados.'
       : 'No hay ejercicios registrados aún. Usa "⚡ Pack Base" arriba para empezar al toque.';
-    contenedor.innerHTML = `<div class="card"><p class="muted">${mensajeVacio}</p></div>`;
+    contenedor.innerHTML = `<div class="card" style="text-align: center; padding: 24px;"><p class="muted" style="margin: 0;">${mensajeVacio}</p></div>`;
     selectAsignar.innerHTML = `<option value="">Crea un ejercicio primero</option>`;
     selectGrafico.innerHTML = `<option value="">Sin ejercicios</option>`;
     return;
   }
 
-  contenedor.innerHTML = ejercicios.map(ej => `
-    <div class="card" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px;">
-      <div>
-        <strong>${escaparHTML(ej.nombre)}</strong>
-        <div style="margin-top: 4px;"><span class="badge">${escaparHTML(ej.grupo_muscular)}</span></div>
+  // Agrupar ejercicios por grupo muscular en listas limpias tipo iOS
+  const porGrupo = {};
+  ejercicios.forEach(ej => {
+    const grupo = ej.grupo_muscular || 'General';
+    if (!porGrupo[grupo]) porGrupo[grupo] = [];
+    porGrupo[grupo].push(ej);
+  });
+
+  contenedor.innerHTML = Object.entries(porGrupo).map(([grupo, items]) => `
+    <div class="list-group">
+      <div class="list-header">
+        <span class="badge">${escaparHTML(grupo)}</span>
+        <span class="muted" style="font-size: 0.78rem;">${items.length} ${items.length === 1 ? 'ejercicio' : 'ejercicios'}</span>
       </div>
-      ${!soloLectura ? `<button type="button" class="btn btn-outline btn-sm" data-del-ej="${escaparHTML(ej.id)}">Borrar</button>` : ''}
+      ${items.map(ej => `
+        <div class="list-item">
+          <strong style="color: var(--text); font-weight: 500; font-size: 0.96rem;">${escaparHTML(ej.nombre)}</strong>
+          ${!soloLectura ? `<button type="button" class="btn-borrar-text" data-del-ej="${escaparHTML(ej.id)}">Borrar</button>` : ''}
+        </div>
+      `).join('')}
     </div>
   `).join('');
 
@@ -119,7 +131,7 @@ export async function cargarEjercicios() {
           id: btn.dataset.delEj
         });
         await cargarEjercicios();
-        await cargarRutinas(); // las rutinas pueden haber usado ese ejercicio
+        await cargarRutinas();
       } catch (err) {
         alert('No se pudo borrar el ejercicio: ' + err.message);
       }

@@ -33,21 +33,20 @@ export async function cargarRutinas() {
   }
 
   selectRutina.innerHTML = rutinas.map(r => 
-    `<option value="${r.id}">${DIAS_NOMBRES[r.dia_semana]} - ${r.nombre}</option>`
+    `<option value="${r.id}">${DIAS_NOMBRES[r.dia_semana]} • ${r.nombre}</option>`
   ).join('');
 
-  // Agrupamiento estilo iOS List Group
   contenedor.innerHTML = rutinas.map(r => {
     const listaEj = r.ejercicios.length
       ? r.ejercicios.map(e => `
           <div class="list-item">
-            <div>
-              <strong style="color: #ffffff; font-weight: 500;">${e.nombre}</strong>
-              <span class="muted" style="margin-left: 8px; font-size: 0.85rem;">(${e.series_objetivo} series)</span>
+            <div style="padding-right: 10px;">
+              <strong style="color: var(--text); font-weight: 500; font-size: 0.95rem;">${e.nombre}</strong>
+              <span class="muted" style="margin-left: 6px; font-size: 0.82rem;">${e.series_objetivo} series</span>
             </div>
             ${!soloLectura ? `
-              <button class="btn-borrar-text" style="padding: 4px 8px; font-size: 0.82rem;" data-quitar-asig="${e.asignacion_id}">
-                ✕ Quitar
+              <button type="button" class="btn-icon-remove" data-quitar-asig="${e.asignacion_id}" title="Quitar ejercicio">
+                ✕
               </button>
             ` : ''}
           </div>
@@ -60,22 +59,17 @@ export async function cargarRutinas() {
 
     return `
       <div class="list-group">
-        <!-- Cabecera de la Rutina -->
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
+        <div class="list-header">
           <div>
-            <span class="badge" style="background: rgba(255, 255, 255, 0.06); margin-bottom: 2px;">
-              ${DIAS_NOMBRES[r.dia_semana]}
-            </span>
-            <h3 style="margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; color: #ffffff;">${r.nombre}</h3>
+            <span class="badge" style="margin-bottom: 4px;">${DIAS_NOMBRES[r.dia_semana]}</span>
+            <h3 style="margin: 2px 0 0; font-size: 1.12rem; font-weight: 700; color: var(--text);">${r.nombre}</h3>
           </div>
           ${!soloLectura ? `
-            <button class="btn-borrar-text" data-del-rutina="${r.id}">
+            <button type="button" class="btn-borrar-text" data-del-rutina="${r.id}">
               Eliminar
             </button>
           ` : ''}
         </div>
-        
-        <!-- Listado de Ejercicios -->
         ${listaEj}
       </div>
     `;
