@@ -155,3 +155,26 @@ input:focus, select:focus {
 .nav-item.active {
   color: var(--text);
 }
+
+.btn-danger {
+  border-color: #ff453a !important;
+  color: #ff453a !important;
+}
+
+.btn-check-done {
+  background: #30d158 !important;
+  color: #000000 !important;
+  border-color: #30d158 !important;
+}
+
+.serie-completada {
+  opacity: 0.88;
+}
+
+.btn, .icon-btn, .tab-btn, .nav-item {
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s ease;
+}
+
+.btn:active, .icon-btn:active, .tab-btn:active {
+  transform: scale(0.96);
+}
