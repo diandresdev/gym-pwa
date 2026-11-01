@@ -1,0 +1,24 @@
+{
+  "ejercicios": [
+    { "nombre": "Press de Banca", "grupo_muscular": "Pecho", "equipo": "Barra" },
+    { "nombre": "Remo con Barra", "grupo_muscular": "Espalda", "equipo": "Barra" },
+    { "nombre": "Sentadilla", "grupo_muscular": "Pierna", "equipo": "Barra" }
+  ],
+  "rutinas": [
+    {
+      "dia": "Lunes",
+      "nombre_rutina": "Torso A",
+      "ejercicios": [
+        { "nombre": "Press de Banca", "series_objetivo": 4 },
+        { "nombre": "Remo con Barra", "series_objetivo": 3 }
+      ]
+    },
+    {
+      "dia": 3,
+      "nombre_rutina": "Pierna A",
+      "ejercicios": [
+        { "nombre": "Sentadilla", "series_objetivo": 4 }
+      ]
+    }
+  ]
+}
