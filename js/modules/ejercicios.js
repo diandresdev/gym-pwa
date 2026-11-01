@@ -117,6 +117,18 @@ async function enviarJSONImportacion(contenidoJSON) {
 }
 
 export function initEjercicios() {
+  document.getElementById('btn-limpiar-todo')?.addEventListener('click', async () => {
+      if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
+      
+      try {
+        const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
+        alert(data.mensaje || 'Datos eliminados correctamente.');
+        await cargarEjercicios();
+        await cargarRutinas();
+      } catch (err) {
+        alert('Error al limpiar: ' + err.message);
+      }
+    });
   document.getElementById('btn-crear-ejercicio').addEventListener('click', async () => {
     const inputNombre = document.getElementById('ej-nombre');
     const selectGrupo = document.getElementById('ej-grupo');

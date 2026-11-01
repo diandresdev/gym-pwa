@@ -156,21 +156,24 @@
         <div id="card-importar-json" class="card">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
             <div>
-              <h3>Importar en Lote (JSON)</h3>
-              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga ejercicios y rutinas de golpe sin escribir uno por uno</p>
+              <h3>Gestión de Datos (JSON)</h3>
+              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga o reinicia tus rutinas rápidamente</p>
             </div>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
             <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.85rem;">
               📂 Subir .JSON
               <input type="file" id="jsonFileInput" accept=".json" class="hidden" style="display: none;" />
             </label>
             <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.85rem;">
-              ⚡ Cargar Pack Base
+              ⚡ Pack Base
             </button>
           </div>
+          <!-- Nuevo botón para limpiar todo de golpe -->
+          <button type="button" id="btn-limpiar-todo" class="btn btn-danger" style="font-size: 0.85rem; width: 100%;">
+            🗑️ Eliminar todos los ejercicios y rutinas
+          </button>
         </div>
-
         <div id="card-nuevo-ejercicio" class="card">
           <h3>Nuevo Ejercicio</h3>
           <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />

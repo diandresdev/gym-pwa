@@ -9,6 +9,27 @@ $usuario = exigirUsuario($pdo);
 $usuario_id = $usuario['id'];
 $input = leerBodyJSON();
 
+if (isset($input['accion']) && $input['accion'] === 'limpiar_todo') {
+    try {
+        $pdo->beginTransaction();
+        // Borrar en orden por las llaves foráneas
+        $stmt1 = $pdo->prepare("DELETE FROM rutina_ejercicios WHERE rutina_id IN (SELECT id FROM rutinas WHERE usuario_id = ?)");
+        $stmt1->execute([$usuario_id]);
+
+        $stmt2 = $pdo->prepare("DELETE FROM rutinas WHERE usuario_id = ?");
+        $stmt2->execute([$usuario_id]);
+
+        $stmt3 = $pdo->prepare("DELETE FROM ejercicios WHERE usuario_id = ?");
+        $stmt3->execute([$usuario_id]);
+
+        $pdo->commit();
+        responderJSON(["exito" => true, "mensaje" => "Se han borrado todos los ejercicios y rutinas correctamente."]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        responderJSON(["error" => "Error al limpiar datos: " . $e->getMessage()], 500);
+    }
+}
+
 if (!is_array($input) || empty($input)) {
     responderJSON(["error" => "El archivo JSON está vacío o no es válido"], 400);
 }
