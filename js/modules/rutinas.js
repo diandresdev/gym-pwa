@@ -1,5 +1,6 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
+import { cargarEntrenoDelDia } from './entreno.js';
 
 const DIAS_NOMBRES = {
   1: 'Lunes',
@@ -16,8 +17,8 @@ export async function cargarRutinas() {
   const rutinas = await peticionAPI(`rutinas.php?usuario_id=${targetId}`);
   const soloLectura = AppState.esModoLectura();
 
-  const cardsEdicion = document.querySelectorAll('#sec-rutinas > .card');
-  cardsEdicion.forEach(c => c.classList.toggle('hidden', soloLectura));
+  const panelEdicion = document.getElementById('panel-edicion-rutinas');
+  if (panelEdicion) panelEdicion.classList.toggle('hidden', soloLectura);
 
   const selectRutina = document.getElementById('asig-rutina');
   const contenedor = document.getElementById('lista-rutinas');
@@ -26,7 +27,7 @@ export async function cargarRutinas() {
     selectRutina.innerHTML = `<option value="">Crea un día de rutina primero</option>`;
     contenedor.innerHTML = `
       <div class="card" style="text-align: center; padding: 24px;">
-        <p class="muted" style="margin: 0;">No tienes rutinas configuradas aún.</p>
+        <p class="muted" style="margin: 0;">No tienes rutinas configuradas aún. Abre "＋ Crear Día de Rutina" arriba.</p>
       </div>
     `;
     return;
@@ -36,7 +37,12 @@ export async function cargarRutinas() {
     `<option value="${r.id}">${DIAS_NOMBRES[r.dia_semana]} • ${r.nombre}</option>`
   ).join('');
 
-  contenedor.innerHTML = rutinas.map(r => {
+  const diaHoyISO = new Date().getDay() === 0 ? 7 : new Date().getDay();
+
+  contenedor.innerHTML = rutinas.map((r, idx) => {
+    const esHoy = Number(r.dia_semana) === diaHoyISO;
+    const abiertoPorDefecto = esHoy || idx === 0 ? 'open' : '';
+
     const listaEj = r.ejercicios.length
       ? r.ejercicios.map(e => `
           <div class="list-item">
@@ -58,26 +64,52 @@ export async function cargarRutinas() {
       `;
 
     return `
-      <div class="list-group">
-        <div class="list-header">
+      <details class="list-group" ${abiertoPorDefecto}>
+        <summary class="list-header" style="list-style: none;">
           <div>
-            <span class="badge" style="margin-bottom: 4px;">${DIAS_NOMBRES[r.dia_semana]}</span>
-            <h3 style="margin: 2px 0 0; font-size: 1.12rem; font-weight: 700; color: var(--text);">${r.nombre}</h3>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="badge">${DIAS_NOMBRES[r.dia_semana]}</span>
+              <span class="muted" style="font-size: 0.76rem;">${r.ejercicios.length} ej.</span>
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 1.12rem; font-weight: 700; color: var(--text);">${r.nombre}</h3>
           </div>
-          ${!soloLectura ? `
-            <button type="button" class="btn-borrar-text" data-del-rutina="${r.id}">
-              Eliminar
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" class="btn-play-day" data-entrenar-dia="${r.dia_semana}">
+              ▶ Entrenar
             </button>
-          ` : ''}
+            ${!soloLectura ? `
+              <button type="button" class="btn-borrar-text" data-del-rutina="${r.id}">
+                Eliminar
+              </button>
+            ` : ''}
+          </div>
+        </summary>
+        <div>
+          ${listaEj}
         </div>
-        ${listaEj}
-      </div>
+      </details>
     `;
   }).join('');
 
+  // Botón directo para entrenar ese día desde la vista de Rutinas
+  contenedor.querySelectorAll('[data-entrenar-dia]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const dia = btn.dataset.entrenarDia;
+      const selectDiaEntreno = document.getElementById('select-dia-entreno');
+      if (selectDiaEntreno) selectDiaEntreno.value = String(dia);
+
+      document.querySelector('.nav-item[data-sec="entrenar"]')?.click();
+      await cargarEntrenoDelDia();
+    });
+  });
+
   contenedor.querySelectorAll('[data-del-rutina]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      if (!confirm('¿Seguro que deseas eliminar esta rutina? Se perderán las asignaciones de ejercicios.')) return;
+    btn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!confirm('¿Seguro que deseas eliminar esta rutina?')) return;
       await peticionAPI('rutinas.php', 'POST', {
         accion: 'eliminar_rutina',
         rutina_id: btn.dataset.delRutina

@@ -2,6 +2,10 @@ import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { cargarRutinas } from './rutinas.js';
 
+let catalogoCache = [];
+let grupoFiltroActivo = 'Todos';
+let textoBusqueda = '';
+
 const PLANTILLA_BASE = {
   ejercicios: [
     { nombre: "Press de Banca", grupo_muscular: "Pecho" },
@@ -69,34 +73,33 @@ function escaparHTML(valor) {
   }[c]));
 }
 
-export async function cargarEjercicios() {
-  const targetId = AppState.obtenerTargetId();
-  const respuesta = await peticionAPI(`ejercicios.php?usuario_id=${targetId}`);
-  const ejercicios = Array.isArray(respuesta) ? respuesta : [];
+function renderizarListaFiltrada() {
+  const contenedor = document.getElementById('lista-ejercicios');
   const soloLectura = AppState.esModoLectura();
 
-  const cardCrear = document.getElementById('card-nuevo-ejercicio');
-  const cardImportar = document.getElementById('card-importar-json');
-  if (cardCrear) cardCrear.classList.toggle('hidden', soloLectura);
-  if (cardImportar) cardImportar.classList.toggle('hidden', soloLectura);
-
-  const contenedor = document.getElementById('lista-ejercicios');
-  const selectAsignar = document.getElementById('asig-ejercicio');
-  const selectGrafico = document.getElementById('filtro-ejercicio-grafico');
-
-  if (!ejercicios.length) {
+  if (!catalogoCache.length) {
     const mensajeVacio = soloLectura
       ? 'Este usuario aún no tiene ejercicios registrados.'
-      : 'No hay ejercicios registrados aún. Usa "⚡ Pack Base" arriba para empezar al toque.';
+      : 'No hay ejercicios registrados aún. Abre "⚙️ Gestión de Datos" arriba y usa "⚡ Pack Base".';
     contenedor.innerHTML = `<div class="card" style="text-align: center; padding: 24px;"><p class="muted" style="margin: 0;">${mensajeVacio}</p></div>`;
-    selectAsignar.innerHTML = `<option value="">Crea un ejercicio primero</option>`;
-    selectGrafico.innerHTML = `<option value="">Sin ejercicios</option>`;
     return;
   }
 
-  // Agrupar ejercicios por grupo muscular en listas limpias tipo iOS
+  const filtrados = catalogoCache.filter(ej => {
+    const coincideGrupo = grupoFiltroActivo === 'Todos' ||
+      (ej.grupo_muscular || '').toLowerCase().includes(grupoFiltroActivo.toLowerCase());
+    const coincideTexto = !textoBusqueda ||
+      (ej.nombre || '').toLowerCase().includes(textoBusqueda.toLowerCase());
+    return coincideGrupo && coincideTexto;
+  });
+
+  if (!filtrados.length) {
+    contenedor.innerHTML = `<div class="card" style="text-align: center; padding: 22px;"><p class="muted" style="margin: 0;">No hay ejercicios que coincidan con el filtro.</p></div>`;
+    return;
+  }
+
   const porGrupo = {};
-  ejercicios.forEach(ej => {
+  filtrados.forEach(ej => {
     const grupo = ej.grupo_muscular || 'General';
     if (!porGrupo[grupo]) porGrupo[grupo] = [];
     porGrupo[grupo].push(ej);
@@ -104,7 +107,7 @@ export async function cargarEjercicios() {
 
   contenedor.innerHTML = Object.entries(porGrupo).map(([grupo, items]) => `
     <div class="list-group">
-      <div class="list-header">
+      <div class="list-header" style="cursor: default;">
         <span class="badge">${escaparHTML(grupo)}</span>
         <span class="muted" style="font-size: 0.78rem;">${items.length} ${items.length === 1 ? 'ejercicio' : 'ejercicios'}</span>
       </div>
@@ -116,12 +119,6 @@ export async function cargarEjercicios() {
       `).join('')}
     </div>
   `).join('');
-
-  const opcionesHTML = ejercicios
-    .map(ej => `<option value="${escaparHTML(ej.id)}">${escaparHTML(ej.nombre)} (${escaparHTML(ej.grupo_muscular)})</option>`)
-    .join('');
-  selectAsignar.innerHTML = opcionesHTML;
-  selectGrafico.innerHTML = opcionesHTML;
 
   contenedor.querySelectorAll('[data-del-ej]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -139,6 +136,34 @@ export async function cargarEjercicios() {
   });
 }
 
+export async function cargarEjercicios() {
+  const targetId = AppState.obtenerTargetId();
+  const respuesta = await peticionAPI(`ejercicios.php?usuario_id=${targetId}`);
+  catalogoCache = Array.isArray(respuesta) ? respuesta : [];
+  const soloLectura = AppState.esModoLectura();
+
+  const cardCrear = document.getElementById('card-nuevo-ejercicio');
+  const cardImportar = document.getElementById('card-importar-json');
+  if (cardCrear) cardCrear.classList.toggle('hidden', soloLectura);
+  if (cardImportar) cardImportar.classList.toggle('hidden', soloLectura);
+
+  const selectAsignar = document.getElementById('asig-ejercicio');
+  const selectGrafico = document.getElementById('filtro-ejercicio-grafico');
+
+  if (!catalogoCache.length) {
+    selectAsignar.innerHTML = `<option value="">Crea un ejercicio primero</option>`;
+    selectGrafico.innerHTML = `<option value="">Sin ejercicios</option>`;
+  } else {
+    const opcionesHTML = catalogoCache
+      .map(ej => `<option value="${escaparHTML(ej.id)}">${escaparHTML(ej.nombre)} (${escaparHTML(ej.grupo_muscular)})</option>`)
+      .join('');
+    selectAsignar.innerHTML = opcionesHTML;
+    selectGrafico.innerHTML = opcionesHTML;
+  }
+
+  renderizarListaFiltrada();
+}
+
 async function enviarJSONImportacion(contenidoJSON) {
   const data = await peticionAPI('importar.php', 'POST', contenidoJSON);
   alert(data.mensaje || '¡Ejercicios y rutinas importados con éxito!');
@@ -147,6 +172,22 @@ async function enviarJSONImportacion(contenidoJSON) {
 }
 
 export function initEjercicios() {
+  // Eventos de los chips de filtro por músculo
+  document.querySelectorAll('#filtros-musculo .chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#filtros-musculo .chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      grupoFiltroActivo = chip.dataset.grupo;
+      renderizarListaFiltrada();
+    });
+  });
+
+  // Buscador en tiempo real
+  document.getElementById('buscar-ejercicio')?.addEventListener('input', (e) => {
+    textoBusqueda = e.target.value.trim();
+    renderizarListaFiltrada();
+  });
+
   document.getElementById('btn-limpiar-todo')?.addEventListener('click', async () => {
     if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
 
@@ -186,18 +227,9 @@ export function initEjercicios() {
     if (!file) return;
 
     const reader = new FileReader();
-
     reader.onload = async function (event) {
-      let contenidoJSON;
       try {
-        contenidoJSON = JSON.parse(event.target.result);
-      } catch (err) {
-        alert('El archivo no es un JSON válido: ' + err.message);
-        input.value = '';
-        return;
-      }
-
-      try {
+        const contenidoJSON = JSON.parse(event.target.result);
         await enviarJSONImportacion(contenidoJSON);
       } catch (err) {
         alert('Error al importar JSON: ' + err.message);
@@ -205,12 +237,6 @@ export function initEjercicios() {
         input.value = '';
       }
     };
-
-    reader.onerror = function () {
-      alert('No se pudo leer el archivo.');
-      input.value = '';
-    };
-
     reader.readAsText(file);
   });
 

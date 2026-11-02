@@ -6,10 +6,10 @@
   <title>Gym Track PWA</title>
   <link rel="stylesheet" href="css/main.css" />
   <link rel="manifest" href="manifest.json" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-  <div class="container" style="padding-bottom: 95px;">
+  <div class="container" style="padding-bottom: 105px;">
     <!-- VISTA DE ACCESO -->
     <div id="auth-view" class="card" style="margin-top: 36px;">
       <h1 style="margin-bottom: 4px;">Gym Track</h1>
@@ -24,32 +24,32 @@
       <p id="auth-mensaje" class="muted" style="margin-bottom: 10px;"></p>
 
       <form id="form-login">
-        <label class="muted" for="login-correo">Correo electrónico</label>
-        <input type="email" id="login-correo" required autocomplete="email" placeholder="tu@correo.com" />
-        <label class="muted" for="login-pass">Contraseña</label>
-        <input type="password" id="login-pass" required autocomplete="current-password" placeholder="••••••••" />
+        <label class="muted">Correo electrónico</label>
+        <input type="email" id="login-correo" required placeholder="tu@correo.com" />
+        <label class="muted">Contraseña</label>
+        <input type="password" id="login-pass" required placeholder="••••••••" />
         <button type="submit" class="btn">Iniciar Sesión</button>
       </form>
 
       <form id="form-registro" class="hidden">
-        <label class="muted" for="reg-nombre">Nombre</label>
-        <input type="text" id="reg-nombre" required autocomplete="name" placeholder="Ej: Diego" />
-        <label class="muted" for="reg-correo">Correo electrónico</label>
-        <input type="email" id="reg-correo" required autocomplete="email" placeholder="tu@correo.com" />
-        <label class="muted" for="reg-pass">Contraseña</label>
-        <input type="password" id="reg-pass" required autocomplete="new-password" placeholder="••••••••" />
-        <label class="muted" for="reg-secreto">Palabra secreta (para recuperar cuenta)</label>
-        <input type="text" id="reg-secreto" required autocomplete="off" placeholder="Ej: nombre de tu mascota" />
+        <label class="muted">Nombre</label>
+        <input type="text" id="reg-nombre" required placeholder="Ej: Diego" />
+        <label class="muted">Correo electrónico</label>
+        <input type="email" id="reg-correo" required placeholder="tu@correo.com" />
+        <label class="muted">Contraseña</label>
+        <input type="password" id="reg-pass" required placeholder="••••••••" />
+        <label class="muted">Palabra secreta (para recuperar cuenta)</label>
+        <input type="text" id="reg-secreto" required placeholder="Ej: nombre de tu mascota" />
         <button type="submit" class="btn">Registrarme</button>
       </form>
 
       <form id="form-recuperar" class="hidden">
-        <label class="muted" for="rec-correo">Correo registrado</label>
-        <input type="email" id="rec-correo" required autocomplete="email" placeholder="tu@correo.com" />
-        <label class="muted" for="rec-secreto">Palabra secreta</label>
-        <input type="text" id="rec-secreto" required autocomplete="off" placeholder="Tu palabra secreta" />
-        <label class="muted" for="rec-pass">Nueva contraseña</label>
-        <input type="password" id="rec-pass" required autocomplete="new-password" placeholder="Nueva contraseña" />
+        <label class="muted">Correo registrado</label>
+        <input type="email" id="rec-correo" required placeholder="tu@correo.com" />
+        <label class="muted">Palabra secreta</label>
+        <input type="text" id="rec-secreto" required placeholder="Tu palabra secreta" />
+        <label class="muted">Nueva contraseña</label>
+        <input type="password" id="rec-pass" required placeholder="Nueva contraseña" />
         <button type="submit" class="btn">Actualizar Contraseña</button>
       </form>
     </div>
@@ -59,23 +59,23 @@
       <div class="top-bar">
         <div>
           <h2 id="saludo-usuario">Hola</h2>
-          <select id="selector-perfil" style="margin: 4px 0 0; padding: 6px 10px; font-size: 0.8rem;">
+          <select id="selector-perfil">
             <option value="propio">Mi cuenta</option>
           </select>
         </div>
         <div style="display: flex; gap: 8px;">
-          <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
-          <button type="button" id="btn-salir" class="icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión">✕</button>
+          <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema">◐</button>
+          <button type="button" id="btn-salir" class="icon-btn" title="Cerrar sesión">✕</button>
         </div>
       </div>
 
       <!-- SECCIÓN 1: ENTRENAR HOY -->
-      <section id="sec-entrenar">
+      <section id="sec-entrenar" class="view-section">
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
             <div>
               <span class="badge" id="badge-estado-entreno">Listo para entrenar</span>
-              <h3 id="titulo-entreno-hoy" style="margin-top: 8px; font-size: 1.3rem;">Entrenamiento de Hoy</h3>
+              <h3 id="titulo-entreno-hoy" style="margin-top: 8px; font-size: 1.35rem;">Entrenamiento de Hoy</h3>
               <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Selecciona el día o inicia tu rutina programada</p>
             </div>
             <button type="button" id="btn-cancelar-entreno" class="btn btn-danger btn-sm hidden">
@@ -83,9 +83,8 @@
             </button>
           </div>
 
-          <!-- Selector rápido por si quieres entrenar la rutina de otro día -->
           <div id="caja-selector-dia-entreno" style="margin-bottom: 10px;">
-            <label class="muted" for="select-dia-entreno" style="font-size: 0.8rem;">¿Qué día de rutina quieres entrenar hoy?</label>
+            <label class="muted" style="font-size: 0.8rem;">¿Qué día de rutina quieres entrenar hoy?</label>
             <select id="select-dia-entreno" style="margin-bottom: 6px;">
               <option value="auto">Automático (Según el día de hoy)</option>
               <option value="1">Lunes</option>
@@ -98,7 +97,6 @@
             </select>
           </div>
 
-          <!-- Barra de progreso en vivo -->
           <div id="progreso-entreno-wrap" class="hidden" style="margin-bottom: 8px;">
             <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
               <span class="muted">Progreso de la sesión</span>
@@ -123,75 +121,110 @@
       </section>
 
       <!-- SECCIÓN 2: RUTINAS Y DÍAS -->
-      <section id="sec-rutinas" class="hidden">
-        <div class="card">
-          <h3>Crear Día de Rutina</h3>
-          <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
-          <select id="rutina-dia">
-            <option value="1">Lunes</option>
-            <option value="2">Martes</option>
-            <option value="3">Miércoles</option>
-            <option value="4">Jueves</option>
-            <option value="5">Viernes</option>
-            <option value="6">Sábado</option>
-            <option value="7">Domingo</option>
-          </select>
-          <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
+      <section id="sec-rutinas" class="view-section hidden">
+        <div class="section-header-row">
+          <div>
+            <h3>Mis Rutinas</h3>
+            <p class="muted" style="font-size: 0.82rem;">Toca un día para desplegar o entrenar</p>
+          </div>
         </div>
 
-        <div class="card">
-          <h3>Asignar Ejercicio a Día</h3>
-          <select id="asig-rutina"></select>
-          <select id="asig-ejercicio"></select>
-          <label class="muted" for="asig-series">Series objetivo</label>
-          <input type="number" id="asig-series" value="3" min="1" max="10" />
-          <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
+        <!-- Paneles desplegables para que no estorben visualmente -->
+        <div id="panel-edicion-rutinas" class="drawers-grid">
+          <details class="action-drawer">
+            <summary>＋ Crear Día de Rutina</summary>
+            <div class="drawer-body">
+              <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
+              <select id="rutina-dia">
+                <option value="1">Lunes</option>
+                <option value="2">Martes</option>
+                <option value="3">Miércoles</option>
+                <option value="4">Jueves</option>
+                <option value="5">Viernes</option>
+                <option value="6">Sábado</option>
+                <option value="7">Domingo</option>
+              </select>
+              <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
+            </div>
+          </details>
+
+          <details class="action-drawer">
+            <summary>＋ Asignar Ejercicio a Día</summary>
+            <div class="drawer-body">
+              <select id="asig-rutina"></select>
+              <select id="asig-ejercicio"></select>
+              <label class="muted" style="font-size: 0.8rem;">Series objetivo</label>
+              <input type="number" id="asig-series" value="3" min="1" max="10" />
+              <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
+            </div>
+          </details>
         </div>
 
         <div id="lista-rutinas"></div>
       </section>
 
-      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + IMPORTAR JSON -->
-      <section id="sec-ejercicios" class="hidden">
-        <div id="card-importar-json" class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
-            <div>
-              <h3>Gestión de Datos (JSON)</h3>
-              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga o reinicia tus rutinas rápidamente</p>
+      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + FILTROS EN VIVO -->
+      <section id="sec-ejercicios" class="view-section hidden">
+        <div class="section-header-row">
+          <div>
+            <h3>Catálogo de Ejercicios</h3>
+            <p class="muted" style="font-size: 0.82rem;">Filtra por grupo muscular o gestiona tus datos</p>
+          </div>
+        </div>
+
+        <!-- Paneles desplegables de Creación y JSON -->
+        <div class="drawers-grid">
+          <details id="card-nuevo-ejercicio" class="action-drawer">
+            <summary>＋ Nuevo Ejercicio</summary>
+            <div class="drawer-body">
+              <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
+              <select id="ej-grupo">
+                <option value="Pecho">Pecho</option>
+                <option value="Espalda">Espalda</option>
+                <option value="Pierna">Pierna / Glúteo</option>
+                <option value="Hombro">Hombro</option>
+                <option value="Brazo">Brazo</option>
+              </select>
+              <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
             </div>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
-            <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.85rem;">
-              📂 Subir .JSON
-              <input type="file" id="jsonFileInput" accept=".json,application/json" style="display: none;" />
-            </label>
-            <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.85rem;">
-              ⚡ Pack Base
-            </button>
-          </div>
-          <!-- Botón para limpiar todo de golpe -->
-          <button type="button" id="btn-limpiar-todo" class="btn btn-danger" style="font-size: 0.85rem; width: 100%;">
-            🗑️ Eliminar todos los ejercicios y rutinas
-          </button>
+          </details>
+
+          <details id="card-importar-json" class="action-drawer">
+            <summary>⚙️ Gestión de Datos (JSON / Reset)</summary>
+            <div class="drawer-body">
+              <p class="muted" style="font-size: 0.8rem; margin-bottom: 10px;">Importa tu archivo .json, carga el pack base o limpia el catálogo</p>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.84rem;">
+                  📂 Subir .JSON
+                  <input type="file" id="jsonFileInput" accept=".json" class="hidden" style="display: none;" />
+                </label>
+                <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.84rem;">
+                  ⚡ Pack Base
+                </button>
+              </div>
+              <button type="button" id="btn-limpiar-todo" class="btn btn-danger" style="font-size: 0.84rem;">
+                🗑️ Eliminar todos los ejercicios y rutinas
+              </button>
+            </div>
+          </details>
         </div>
-        <div id="card-nuevo-ejercicio" class="card">
-          <h3>Nuevo Ejercicio</h3>
-          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
-          <select id="ej-grupo">
-            <option value="Pecho">Pecho</option>
-            <option value="Espalda">Espalda</option>
-            <option value="Pierna">Pierna / Glúteo</option>
-            <option value="Hombro">Hombro</option>
-            <option value="Brazo">Brazo</option>
-          </select>
-          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
+
+        <!-- Buscador y Chips interactivos por grupo muscular -->
+        <input type="search" id="buscar-ejercicio" placeholder="🔍 Buscar ejercicio..." style="margin-top: 2px; margin-bottom: 10px;" />
+        <div id="filtros-musculo" class="chips-bar">
+          <button type="button" class="chip active" data-grupo="Todos">Todos</button>
+          <button type="button" class="chip" data-grupo="Pecho">Pecho</button>
+          <button type="button" class="chip" data-grupo="Espalda">Espalda</button>
+          <button type="button" class="chip" data-grupo="Pierna">Pierna</button>
+          <button type="button" class="chip" data-grupo="Hombro">Hombro</button>
+          <button type="button" class="chip" data-grupo="Brazo">Brazo</button>
         </div>
+
         <div id="lista-ejercicios"></div>
       </section>
 
       <!-- SECCIÓN 4: PROGRESO, HISTORIAL SEMANA/MES, CSV Y COMPARTIR -->
-      <section id="sec-progreso" class="hidden">
-        <!-- HISTORIAL SEMANAL Y MENSUAL -->
+      <section id="sec-progreso" class="view-section hidden">
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3>Resumen de Actividad</h3>
