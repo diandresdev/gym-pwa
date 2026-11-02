@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v2.1';
+const CACHE_NAME = 'gym-track-v2.0'; // Cambia este número si alguna vez necesitas forzar un borrado manual extremo
 const ASSETS = [
   '/',
   '/index.html',
