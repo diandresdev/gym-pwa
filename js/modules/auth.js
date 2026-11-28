@@ -83,6 +83,7 @@ export function initAuth(alIniciarSesion) {
   document.getElementById('btn-tema').addEventListener('click', async () => {
     const nuevoTemaOscuro = document.documentElement.getAttribute('data-theme') === 'light';
     aplicarTema(nuevoTemaOscuro);
+    document.dispatchEvent(new Event('tema-cambiado'));
     if (AppState.usuario) {
       AppState.usuario.tema_oscuro = nuevoTemaOscuro;
       Storage.guardarSesion(AppState.token, AppState.usuario);

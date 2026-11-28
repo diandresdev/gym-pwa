@@ -1,3 +1,4 @@
+import { avisar, confirmar } from '../core/ui.js';
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { cargarRutinas } from './rutinas.js';
@@ -133,7 +134,7 @@ export async function cargarEjercicios() {
         await cargarEjercicios();
         await cargarRutinas();
       } catch (err) {
-        alert('No se pudo borrar el ejercicio: ' + err.message);
+        avisar('No se pudo borrar el ejercicio: ' + err.message);
       }
     });
   });
@@ -141,22 +142,22 @@ export async function cargarEjercicios() {
 
 async function enviarJSONImportacion(contenidoJSON) {
   const data = await peticionAPI('importar.php', 'POST', contenidoJSON);
-  alert(data.mensaje || '¡Ejercicios y rutinas importados con éxito!');
+  avisar(data.mensaje || '¡Ejercicios y rutinas importados con éxito!');
   await cargarEjercicios();
   await cargarRutinas();
 }
 
 export function initEjercicios() {
   document.getElementById('btn-limpiar-todo')?.addEventListener('click', async () => {
-    if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
+    if (!await confirmar('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
 
     try {
       const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
-      alert(data.mensaje || 'Datos eliminados correctamente.');
+      avisar(data.mensaje || 'Datos eliminados correctamente.');
       await cargarEjercicios();
       await cargarRutinas();
     } catch (err) {
-      alert('Error al limpiar: ' + err.message);
+      avisar('Error al limpiar: ' + err.message);
     }
   });
 
@@ -176,7 +177,7 @@ export function initEjercicios() {
       inputNombre.value = '';
       await cargarEjercicios();
     } catch (err) {
-      alert(err.message);
+      avisar(err.message);
     }
   });
 
@@ -192,7 +193,7 @@ export function initEjercicios() {
       try {
         contenidoJSON = JSON.parse(event.target.result);
       } catch (err) {
-        alert('El archivo no es un JSON válido: ' + err.message);
+        avisar('El archivo no es un JSON válido: ' + err.message);
         input.value = '';
         return;
       }
@@ -200,14 +201,14 @@ export function initEjercicios() {
       try {
         await enviarJSONImportacion(contenidoJSON);
       } catch (err) {
-        alert('Error al importar JSON: ' + err.message);
+        avisar('Error al importar JSON: ' + err.message);
       } finally {
         input.value = '';
       }
     };
 
     reader.onerror = function () {
-      alert('No se pudo leer el archivo.');
+      avisar('No se pudo leer el archivo.');
       input.value = '';
     };
 
@@ -215,11 +216,11 @@ export function initEjercicios() {
   });
 
   document.getElementById('btn-cargar-plantilla')?.addEventListener('click', async () => {
-    if (!confirm('¿Cargar el pack de ejercicios y rutinas Torso/Pierna (3 series por ejercicio)?')) return;
+    if (!await confirmar('¿Cargar el pack de ejercicios y rutinas Torso/Pierna (3 series por ejercicio)?', { si: 'Cargar pack', peligro: false })) return;
     try {
       await enviarJSONImportacion(PLANTILLA_BASE);
     } catch (err) {
-      alert('Error al cargar plantilla: ' + err.message);
+      avisar('Error al cargar plantilla: ' + err.message);
     }
   });
 }

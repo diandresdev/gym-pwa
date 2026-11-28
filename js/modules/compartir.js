@@ -1,3 +1,4 @@
+import { avisar, escaparHTML } from '../core/ui.js';
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 
@@ -9,8 +10,8 @@ export async function cargarDatosCompartidos() {
   // Llenar selector superior de cuentas
   const valorActual = AppState.perfilVistoId || AppState.usuario.id;
   selector.innerHTML = [
-    `<option value="${AppState.usuario.id}">Mi cuenta (${AppState.usuario.nombre})</option>`,
-    ...res.perfiles_disponibles.map(p => `<option value="${p.id}">Viendo a: ${p.nombre}</option>`)
+    `<option value="${AppState.usuario.id}">Mi cuenta (${escaparHTML(AppState.usuario.nombre)})</option>`,
+    ...res.perfiles_disponibles.map(p => `<option value="${p.id}">Viendo a: ${escaparHTML(p.nombre)}</option>`)
   ].join('');
   selector.value = String(valorActual);
 
@@ -23,8 +24,8 @@ export async function cargarDatosCompartidos() {
   contenedorSol.innerHTML = res.solicitudes_pendientes.map(s => `
     <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--border);">
       <div>
-        <strong>${s.nombre}</strong>
-        <p class="muted">${s.correo} quiere compartir progreso</p>
+        <strong>${escaparHTML(s.nombre)}</strong>
+        <p class="muted">${escaparHTML(s.correo)} quiere compartir progreso</p>
       </div>
       <div style="display: flex; gap: 6px;">
         <button class="btn btn-sm" data-sol="${s.solicitud_id}" data-dec="aceptar">Aceptar</button>
@@ -57,9 +58,9 @@ export function initCompartir(alCambiarPerfil) {
         correo
       });
       input.value = '';
-      alert(res.mensaje);
+      avisar(res.mensaje);
     } catch (err) {
-      alert(err.message);
+      avisar(err.message);
     }
   });
 

@@ -1,5 +1,7 @@
 let intervaloTimer = null;
 let tiempoFinMs = 0;
+let duracionMs = 0;
+const CIRCUNFERENCIA = 119.38; // 2π × r(19)
 let wakeLock = null;
 
 // Mantiene la pantalla del celular encendida durante el entrenamiento
@@ -51,6 +53,19 @@ function emitirAlarmaFinDescanso() {
   }
 }
 
+function pintarCronometro() {
+  const restanteMs = Math.max(0, tiempoFinMs - Date.now());
+  const restanteSeg = Math.ceil(restanteMs / 1000);
+  document.getElementById('tiempo-restante').textContent = formatearSegundos(restanteSeg);
+
+  const arco = document.getElementById('timer-arco');
+  if (arco && duracionMs > 0) {
+    arco.style.strokeDashoffset = String(CIRCUNFERENCIA * (1 - restanteMs / duracionMs));
+  }
+  document.getElementById('barra-cronometro')?.classList.toggle('urgente', restanteSeg <= 10 && restanteSeg > 0);
+  return restanteSeg;
+}
+
 function formatearSegundos(totalSegundos) {
   const min = Math.floor(totalSegundos / 60);
   const seg = totalSegundos % 60;
@@ -63,13 +78,14 @@ export function iniciarCronometro(segundos = 120) {
   const barra = document.getElementById('barra-cronometro');
   const textoTiempo = document.getElementById('tiempo-restante');
 
-  tiempoFinMs = Date.now() + segundos * 1000;
-  barra.classList.remove('hidden');
+  duracionMs = segundos * 1000;
+  tiempoFinMs = Date.now() + duracionMs;
+  barra.classList.remove('hidden', 'urgente');
   textoTiempo.textContent = formatearSegundos(segundos);
+  pintarCronometro();
 
   intervaloTimer = setInterval(() => {
-    const restanteSeg = Math.max(0, Math.ceil((tiempoFinMs - Date.now()) / 1000));
-    textoTiempo.textContent = formatearSegundos(restanteSeg);
+    const restanteSeg = pintarCronometro();
 
     if (restanteSeg <= 0) {
       detenerCronometro();
@@ -89,12 +105,15 @@ export function detenerCronometro() {
 
 export function initTimer() {
   document.getElementById('btn-saltar-timer').addEventListener('click', detenerCronometro);
+  document.getElementById('btn-mas-timer')?.addEventListener('click', () => {
+    if (!intervaloTimer) return;
+    tiempoFinMs += 15000;
+    duracionMs += 15000;
+    pintarCronometro();
+  });
 
   // Si el usuario vuelve a abrir la pantalla, recalcula al instante
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && intervaloTimer) {
-      const restanteSeg = Math.max(0, Math.ceil((tiempoFinMs - Date.now()) / 1000));
-      document.getElementById('tiempo-restante').textContent = formatearSegundos(restanteSeg);
-    }
+    if (document.visibilityState === 'visible' && intervaloTimer) pintarCronometro();
   });
 }

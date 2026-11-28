@@ -1,5 +1,6 @@
 @import url('./variables.css');
 @import url('./components.css');
+@import url('./dynamic.css');
 
 * {
   box-sizing: border-box;

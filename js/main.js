@@ -7,20 +7,24 @@ import { initTimer } from './modules/timer.js';
 import { initEntreno, verificarEntrenoPendiente } from './modules/entreno.js';
 import { initProgreso, actualizarGrafico } from './modules/progreso.js';
 import { initCompartir, cargarDatosCompartidos } from './modules/compartir.js';
+import { cargarInicio, saludoPorHora } from './modules/inicio.js';
 
 export async function recargarDatosApp() {
   await cargarDatosCompartidos();
   await cargarEjercicios();
   await cargarRutinas();
   await verificarEntrenoPendiente();
-  await actualizarGrafico();
+  cargarInicio();
+  try {
+    await actualizarGrafico();
+  } catch (_) { /* sin Chart.js o sin red: el resto de la app sigue funcionando */ }
 }
 
 async function mostrarPantallaPrincipal() {
   document.getElementById('auth-view').classList.add('hidden');
   document.getElementById('app-view').classList.remove('hidden');
   document.getElementById('nav-inferior').classList.remove('hidden');
-  document.getElementById('saludo-usuario').textContent = `Hola, ${AppState.usuario.nombre}`;
+  document.getElementById('saludo-usuario').textContent = `${saludoPorHora()}, ${AppState.usuario.nombre}`;
   await recargarDatosApp();
 }
 
@@ -42,6 +46,7 @@ function configurarNavegacion() {
       if (destino === 'progreso') {
         actualizarGrafico();
       }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 }
@@ -70,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // Registro del Service Worker y Gatillo de Actualización Automática
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
+    navigator.serviceWorker.register('./sw.js')
       .then((registration) => {
         console.log('ServiceWorker registrado con éxito');
         registration.update();

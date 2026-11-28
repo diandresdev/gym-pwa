@@ -1,7 +1,13 @@
+import { avisar, confirmar, escaparHTML, contar } from '../core/ui.js';
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 
 let instanciaGrafico = null;
+
+function fechaBonita(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return isNaN(d) ? iso : d.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' });
+}
 let rangoActual = 'semana';
 
 export async function cargarHistorialResumen(rango = rangoActual) {
@@ -29,14 +35,14 @@ export async function cargarHistorialResumen(rango = rangoActual) {
       agrupadoPorDia[f.fecha_dia].push(f);
     });
 
-    document.getElementById('stat-dias').textContent = diasSet.size;
-    document.getElementById('stat-series').textContent = sumaSeries;
-    document.getElementById('stat-volumen').textContent = Math.round(sumaVolumen).toLocaleString('es-PE');
+    contar(document.getElementById('stat-dias'), diasSet.size);
+    contar(document.getElementById('stat-series'), sumaSeries);
+    contar(document.getElementById('stat-volumen'), sumaVolumen);
 
     const fechas = Object.keys(agrupadoPorDia);
     if (!fechas.length) {
       contenedor.innerHTML = `
-        <div class="card" style="text-align: center; padding: 24px; border: none; background: rgba(255, 255, 255, 0.02);">
+        <div class="card" style="text-align: center; padding: 24px; border: none; background: var(--surface-alt);">
           <p class="muted" style="margin: 0;">Aún no tienes entrenamientos registrados en ${rango === 'semana' ? 'esta semana' : 'este mes'}.</p>
         </div>
       `;
@@ -49,9 +55,9 @@ export async function cargarHistorialResumen(rango = rangoActual) {
       return `
         <div class="list-group" style="margin-bottom: 16px;">
           <!-- Cabecera de fecha de entrenamiento -->
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-            <strong style="color: #ffffff; font-size: 0.95rem;">🗓️ ${fecha}</strong>
-            <span class="badge" style="background: rgba(255, 255, 255, 0.06); font-size: 0.65rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: var(--surface-alt); border-bottom: 1px solid var(--surface-alt);">
+            <strong style="color: var(--text); font-size: 0.95rem;">🗓️ ${fechaBonita(fecha)}</strong>
+            <span class="badge" style="background: var(--surface-alt); font-size: 0.65rem;">
               ${items.length} ej.
             </span>
           </div>
@@ -60,13 +66,13 @@ export async function cargarHistorialResumen(rango = rangoActual) {
           ${items.map(item => `
             <div class="list-item" style="padding: 14px 20px;">
               <div>
-                <strong style="font-size: 0.95rem; color: #ffffff; display: block;">${item.ejercicio}</strong>
+                <strong style="font-size: 0.95rem; color: var(--text); display: block;">${escaparHTML(item.ejercicio)}</strong>
                 <div style="margin-top: 4px;">
-                  <span class="badge" style="font-size: 0.62rem; padding: 2px 6px;">${item.grupo_muscular}</span>
+                  <span class="badge" style="font-size: 0.62rem; padding: 2px 6px;">${escaparHTML(item.grupo_muscular)}</span>
                 </div>
               </div>
               <div style="text-align: right;">
-                <strong style="font-size: 0.95rem; color: #ffffff; display: block;">${item.total_series} series</strong>
+                <strong style="font-size: 0.95rem; color: var(--text); display: block;">${item.total_series} series</strong>
                 <span class="muted" style="font-size: 0.78rem;">Máx: ${item.peso_max} kg</span>
               </div>
             </div>
@@ -98,13 +104,19 @@ export async function actualizarGrafico() {
   const etiquetasMes = datos.map(d => d.mes);
   const pesosMaximos = datos.map(d => Number(d.peso_maximo));
 
-  const esClaro = document.documentElement.getAttribute('data-theme') === 'light';
-  const colorLinea = esClaro ? '#000000' : '#ffffff';
-  const colorGrilla = esClaro ? '#e5e5ea' : '#262626';
+  const css = getComputedStyle(document.documentElement);
+  const marca = css.getPropertyValue('--brand').trim() || '#c4f542';
+  const textoSuave = css.getPropertyValue('--text-muted').trim() || '#8e8e93';
+  const colorGrilla = css.getPropertyValue('--border').trim() || '#262626';
 
   if (instanciaGrafico) {
     instanciaGrafico.destroy();
   }
+
+  const ctx = canvas.getContext('2d');
+  const degradado = ctx.createLinearGradient(0, 0, 0, canvas.clientHeight || 210);
+  degradado.addColorStop(0, marca + '66');
+  degradado.addColorStop(1, marca + '00');
 
   instanciaGrafico = new Chart(canvas, {
     type: 'line',
@@ -113,19 +125,28 @@ export async function actualizarGrafico() {
       datasets: [{
         label: 'Peso Máximo (kg)',
         data: pesosMaximos.length ? pesosMaximos : [0],
-        borderColor: colorLinea,
-        backgroundColor: colorLinea,
-        borderWidth: 2.5,
+        borderColor: marca,
+        backgroundColor: degradado,
+        fill: true,
+        borderWidth: 3,
         pointRadius: 4,
-        tension: 0.25
+        pointHoverRadius: 8,
+        pointBackgroundColor: marca,
+        pointBorderWidth: 0,
+        tension: 0.38
       }]
     },
     options: {
       responsive: true,
-      plugins: { legend: { display: false } },
+      animation: { duration: 900, easing: 'easeOutQuart' },
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ` ${c.parsed.y} kg` } }
+      },
       scales: {
-        x: { ticks: { color: colorLinea }, grid: { color: colorGrilla } },
-        y: { ticks: { color: colorLinea }, grid: { color: colorGrilla }, beginAtZero: false }
+        x: { ticks: { color: textoSuave }, grid: { display: false } },
+        y: { ticks: { color: textoSuave, callback: v => v + ' kg' }, grid: { color: colorGrilla }, beginAtZero: false }
       }
     }
   });
@@ -137,7 +158,7 @@ async function exportarHistorialCSV() {
     const filas = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
 
     if (!filas.length) {
-      alert('Aún no hay series registradas para exportar.');
+      avisar('Aún no hay series registradas para exportar.');
       return;
     }
 
@@ -165,11 +186,14 @@ async function exportarHistorialCSV() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   } catch (err) {
-    alert(err.message);
+    avisar(err.message);
   }
 }
 
 export function initProgreso() {
+  // Redibuja el gráfico con los colores correctos al cambiar de tema
+  document.addEventListener('tema-cambiado', () => actualizarGrafico());
+
   document.getElementById('filtro-ejercicio-grafico').addEventListener('change', actualizarGrafico);
   document.getElementById('btn-descargar-csv').addEventListener('click', exportarHistorialCSV);
 
