@@ -2,7 +2,12 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>Gym Track PWA</title>
   <link rel="stylesheet" href="css/main.css" />
   <link rel="manifest" href="manifest.json" />
@@ -12,8 +17,9 @@
   <div class="container" style="padding-bottom: 95px;">
     <!-- VISTA DE ACCESO -->
     <div id="auth-view" class="card" style="margin-top: 36px;">
+      <div class="logo-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></div>
       <h1 style="margin-bottom: 4px;">Gym Track</h1>
-      <p class="muted" style="margin-bottom: 18px;">Entrenamiento minimalista</p>
+      <p class="muted" style="margin-bottom: 18px;">Registra, supera tu marca anterior y mantén la racha.</p>
 
       <div class="tabs">
         <button type="button" class="tab-btn active" data-tab="login">Entrar</button>
@@ -64,13 +70,28 @@
           </select>
         </div>
         <div style="display: flex; gap: 8px;">
-          <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
-          <button type="button" id="btn-salir" class="icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión">✕</button>
+          <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+          <button type="button" id="btn-salir" class="icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
         </div>
       </div>
 
       <!-- SECCIÓN 1: ENTRENAR HOY -->
       <section id="sec-entrenar">
+        <!-- HERO: semana, racha y frase del día -->
+        <div id="hero-inicio" class="card hero">
+          <div class="hero-top">
+            <span class="badge">Tu semana</span>
+            <span id="hero-racha" class="hero-chip">✨ Empieza tu racha</span>
+          </div>
+          <p id="hero-frase" class="hero-frase"></p>
+          <div id="hero-semana" class="week"></div>
+          <div class="hero-stats">
+            <div class="stat-box"><span class="muted" style="font-size: 0.72rem;">Esta semana</span><strong id="hero-stat-semana">0</strong></div>
+            <div class="stat-box"><span class="muted" style="font-size: 0.72rem;">Últimos 30 d</span><strong id="hero-stat-mes">0</strong></div>
+            <div class="stat-box"><span class="muted" style="font-size: 0.72rem;">Racha</span><strong id="hero-stat-racha">0</strong></div>
+          </div>
+        </div>
+
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
             <div>
@@ -246,27 +267,34 @@
   </div>
 
   <!-- CRONÓMETRO FLOTANTE DE 2 MINUTOS -->
-  <div id="barra-cronometro" class="timer-banner hidden">
-    <span>⏱️ Descanso: <strong id="tiempo-restante">02:00</strong></span>
-    <button type="button" id="btn-saltar-timer" class="btn btn-outline btn-sm" style="color: inherit;">Saltar</button>
+  <div id="barra-cronometro" class="timer-banner hidden" role="timer" aria-live="off">
+    <div class="timer-ring">
+      <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="trk" cx="22" cy="22" r="19"/><circle id="timer-arco" class="arc" cx="22" cy="22" r="19"/></svg>
+      <strong id="tiempo-restante">02:00</strong>
+    </div>
+    <div class="timer-info"><span>Descanso</span><small>Respira y prepárate</small></div>
+    <div class="timer-actions">
+      <button type="button" id="btn-mas-timer" class="btn btn-outline btn-sm">+15s</button>
+      <button type="button" id="btn-saltar-timer" class="btn btn-sm">Saltar</button>
+    </div>
   </div>
 
   <!-- BARRA DE NAVEGACIÓN INFERIOR CON ÍCONOS -->
   <nav id="nav-inferior" class="bottom-nav hidden">
     <button type="button" class="nav-item active" data-sec="entrenar">
-      <span class="nav-icon">⚡</span>
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
       <span>Entrenar</span>
     </button>
     <button type="button" class="nav-item" data-sec="rutinas">
-      <span class="nav-icon">📅</span>
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>
       <span>Rutinas</span>
     </button>
     <button type="button" class="nav-item" data-sec="ejercicios">
-      <span class="nav-icon">🏋️</span>
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></span>
       <span>Ejercicios</span>
     </button>
     <button type="button" class="nav-item" data-sec="progreso">
-      <span class="nav-icon">📈</span>
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>
       <span>Progreso</span>
     </button>
   </nav>
