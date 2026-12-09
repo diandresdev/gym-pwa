@@ -13,8 +13,9 @@ body {
   background-color: var(--bg);
   color: var(--text);
   min-height: 100vh;
-  padding-bottom: 95px;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  padding-bottom: 104px;
+  line-height: 1.45;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .container {
@@ -26,13 +27,48 @@ body {
 h1, h2, h3 {
   font-weight: 700;
   letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.85rem;
+  font-weight: 800;
+}
+
+h2 {
+  font-size: 1.35rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+}
+
+section:not(.hidden) {
+  animation: sectionFadeIn 0.2s ease-out;
+}
+
+@keyframes sectionFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .muted {
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .hidden {
   display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  section:not(.hidden) {
+    animation: none;
+  }
 }

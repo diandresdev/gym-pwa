@@ -1,5 +1,6 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
+import { escaparHTML } from '../core/utils.js';
 
 let instanciaGrafico = null;
 let rangoActual = 'semana';
@@ -36,8 +37,8 @@ export async function cargarHistorialResumen(rango = rangoActual) {
     const fechas = Object.keys(agrupadoPorDia);
     if (!fechas.length) {
       contenedor.innerHTML = `
-        <div class="card" style="text-align: center; padding: 24px; border: none; background: rgba(255, 255, 255, 0.02);">
-          <p class="muted" style="margin: 0;">Aún no tienes entrenamientos registrados en ${rango === 'semana' ? 'esta semana' : 'este mes'}.</p>
+        <div class="card historial-vacio">
+          <p class="muted">Aún no tienes entrenamientos registrados en ${rango === 'semana' ? 'esta semana' : 'este mes'}.</p>
         </div>
       `;
       return;
@@ -47,27 +48,27 @@ export async function cargarHistorialResumen(rango = rangoActual) {
     contenedor.innerHTML = fechas.map(fecha => {
       const items = agrupadoPorDia[fecha];
       return `
-        <div class="list-group" style="margin-bottom: 16px;">
+        <div class="list-group historial-grupo">
           <!-- Cabecera de fecha de entrenamiento -->
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-            <strong style="color: #ffffff; font-size: 0.95rem;">🗓️ ${fecha}</strong>
-            <span class="badge" style="background: rgba(255, 255, 255, 0.06); font-size: 0.65rem;">
+          <div class="list-header historial-header">
+            <strong class="historial-titulo">🗓️ ${escaparHTML(fecha)}</strong>
+            <span class="badge historial-badge">
               ${items.length} ej.
             </span>
           </div>
           
           <!-- Lista de Ejercicios hechos ese día -->
           ${items.map(item => `
-            <div class="list-item" style="padding: 14px 20px;">
+            <div class="list-item">
               <div>
-                <strong style="font-size: 0.95rem; color: #ffffff; display: block;">${item.ejercicio}</strong>
-                <div style="margin-top: 4px;">
-                  <span class="badge" style="font-size: 0.62rem; padding: 2px 6px;">${item.grupo_muscular}</span>
+                <strong class="historial-titulo">${escaparHTML(item.ejercicio)}</strong>
+                <div class="historial-grupo-wrap">
+                  <span class="badge historial-badge-grupo">${escaparHTML(item.grupo_muscular)}</span>
                 </div>
               </div>
-              <div style="text-align: right;">
-                <strong style="font-size: 0.95rem; color: #ffffff; display: block;">${item.total_series} series</strong>
-                <span class="muted" style="font-size: 0.78rem;">Máx: ${item.peso_max} kg</span>
+              <div class="historial-meta">
+                <strong class="historial-titulo">${escaparHTML(item.total_series)} series</strong>
+                <span class="muted historial-sub">Máx: ${escaparHTML(item.peso_max)} kg</span>
               </div>
             </div>
           `).join('')}
@@ -76,8 +77,8 @@ export async function cargarHistorialResumen(rango = rangoActual) {
     }).join('');
   } catch (err) {
     contenedor.innerHTML = `
-      <div class="card" style="text-align: center; padding: 24px;">
-        <p class="muted" style="margin: 0; color: #ff453a;">No se pudo cargar el historial.</p>
+      <div class="card historial-vacio">
+        <p class="muted historial-error">No se pudo cargar el historial.</p>
       </div>
     `;
   }
@@ -157,9 +158,11 @@ async function exportarHistorialCSV() {
 
     const blob = new Blob(['\uFEFF' + lineasCSV.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
+    const hoy = new Date();
+    const fechaLocal = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     const link = document.createElement('a');
     link.href = url;
-    link.download = `entrenamiento_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `entrenamiento_${fechaLocal}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

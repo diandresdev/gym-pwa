@@ -1,0 +1,105 @@
+# Reglas del proyecto
+
+## Contexto
+- Proyecto: gym-pwa-1 - [Sistema de gestion de entrenamiento]
+- Stack: [HTML/CSS/JS puro, React,PHP.]
+- Estructura: [carpetas y archivos principales]
+
+## Reglas de trabajo
+1. Haz SOLO lo que se pide. No refactorices ni renombres nada extra.
+2. Antes de editar, explica tu plan en 3-5 puntos y espera mi aprobación.
+3. Nunca escribas claves o credenciales en el código.
+4. No borres archivos ni ejecutes comandos destructivos sin preguntarme.
+5. Código simple, comentado y fácil de entender para un estudiante.
+
+## Documentación obligatoria
+Al terminar CADA tarea, agrega una entrada AL FINAL de `docs/BITACORA.md`
+con el formato de la plantilla. No borres entradas previas.
+
+
+### 2026-12-08 - Mejora visual móvil de la sección Entrenar
+- **Pedido:** Mejorar la interfaz de la sección Entrenar para usarla en el celular durante el entrenamiento, modificando CSS principalmente y sin tocar la lógica JS ni el backend.
+- **Archivos modificados:** `css/components.css`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se ampliaron las áreas táctiles de los inputs numéricos y del botón `✓` en `.serie-row`, ocultando los spinners y fijando `1rem` para evitar auto-zoom en iOS. Se usaron variables de tema en `.serie-item` para compatibilidad en modo claro/oscuro, se agrandó la barra de progreso y botones principales de `#sec-entrenar`, y se añadió `padding-bottom` y `tabular-nums` en `.timer-banner` para que el cronómetro no tape los botones finales.
+- **Cómo probarlo:** Abrir la app en viewport móvil (~360px–390px) tanto en tema oscuro como claro, iniciar una rutina en Entrenar, editar peso/reps/RIR, marcar series con `✓` para activar el cronómetro y hacer scroll hasta el botón de guardar.
+- **Pendiente / dudas:** Ninguna; queda pendiente probarlo visualmente en el navegador/celular del usuario.
+
+
+### 2026-12-08 - Corrección de zona horaria a America/Lima en entrenos e historial
+- **Pedido:** Evitar que los entrenamientos nocturnos en Perú (UTC-5) se guarden con la fecha del día siguiente por usar `CURRENT_DATE` (UTC) en PostgreSQL, sin cambiar el esquema ni datos existentes.
+- **Archivos modificados:** `api/entreno.php`, `api/progreso.php`, `js/modules/progreso.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se reemplazó `CURRENT_DATE` por `(CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date` al guardar series en `api/entreno.php` (junto con `date_default_timezone_set('America/Lima')`) y al filtrar el rango semanal/mensual en `api/progreso.php`. También se corrigió `exportarHistorialCSV()` en `js/modules/progreso.js` para usar la fecha local del navegador en vez de `toISOString()` (UTC).
+- **Cómo probarlo:** Guardar una serie después de las 19:00 hora de Perú (cuando UTC ya es el día siguiente) y verificar en Progreso que aparece bajo la fecha local correcta y que el CSV descargado lleva la fecha local.
+- **Pendiente / dudas:** Ninguna; `php -l` pasó sin errores y queda pendiente probar contra la BD después de las 19:00 UTC-5.
+
+
+### 2026-12-08 - Cronómetro por timestamp y verificación al volver en timer.js
+- **Pedido:** Corregir el cronómetro de descanso en `js/modules/timer.js` para que al pausarse `setInterval` en segundo plano o al bloquear el celular, calcule contra la hora de fin (`tiempoFinMs`) y al volver a la app detecte si ya terminó y dispare la alarma, sin cambiar el diseño ni otros módulos.
+- **Archivos modificados:** `js/modules/timer.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se centralizó el cálculo contra `tiempoFinMs` en `actualizarCronometro()`, ejecutándola tanto en `setInterval` como al volver mediante `visibilitychange`, `focus` y `pageshow`. `detenerCronometro()` ahora reinicia `tiempoFinMs = 0` antes de sonar la alarma para evitar duplicados, y se reutiliza un `AudioContext` desbloqueado al iniciar el descanso junto con soporte seguro de `ServiceWorkerRegistration.showNotification` / `Notification`.
+- **Cómo probarlo:** Iniciar una serie con `✓`, bloquear el celular o cambiar de app durante los 2 minutos de descanso y volver después de cumplirse el tiempo; la barra debe cerrarse al instante y disparar vibración/sonido/notificación.
+- **Pendiente / dudas:** Queda pendiente probarlo en un dispositivo móvil real (Android/iOS) bloqueando la pantalla.
+
+
+### 2026-12-08 - Tema claro/oscuro en historial de progreso
+- **Pedido:** Eliminar los colores fijos (`#ffffff` y `rgba(255, 255, 255, ...)`) en `cargarHistorialResumen()` de `js/modules/progreso.js` usando variables de tema con clases en `css/components.css` para que sea legible en tema claro.
+- **Archivos modificados:** `css/components.css`, `js/modules/progreso.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se crearon clases dedicadas (`.historial-vacio`, `.historial-grupo`, `.historial-header`, `.historial-titulo`, `.historial-badge`, `.historial-badge-grupo`, `.historial-meta`, `.historial-sub`, `.historial-error`) usando `var(--text)`, `var(--surface)`, `var(--surface-alt)`, `var(--border)` y `var(--text-muted)`, y se reemplazaron los estilos inline de `cargarHistorialResumen()`.
+- **Cómo probarlo:** Entrar a la pestaña Progreso con entrenamientos registrados (y también sin registros) y alternar entre tema oscuro y tema claro con el botón `◐` para comprobar la legibilidad.
+- **Pendiente / dudas:** Ninguna; `node --check` pasó sin errores y queda pendiente la revisión visual en navegador.
+
+
+### 2026-12-08 - Sanitización XSS con escaparHTML centralizado
+- **Pedido:** Centralizar `escaparHTML()` sin duplicarla y aplicarla en todas las inserciones dinámicas con `innerHTML` en `rutinas.js`, `entreno.js`, `progreso.js` y `compartir.js` (además de `ejercicios.js`), sin cambiar lógica ni diseño.
+- **Archivos modificados:** `js/core/utils.js` (nuevo), `js/modules/ejercicios.js`, `js/modules/rutinas.js`, `js/modules/entreno.js`, `js/modules/progreso.js`, `js/modules/compartir.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se extrajo `escaparHTML()` de `ejercicios.js` a `js/core/utils.js` para reutilizarla en todos los módulos y se escaparon nombres, correos, grupos musculares, textos anteriores, mensajes de respuesta e IDs/valores inyectados en atributos HTML dentro de `innerHTML`.
+- **Cómo probarlo:** Crear un ejercicio, rutina o usuario con caracteres como `<img src=x onerror=alert(1)>` o `<b>Test</b>` y verificar que se renderiza como texto literal en Catálogo, Rutinas, Entrenar, Progreso y Modo Compartido sin ejecutar HTML/JS.
+- **Pendiente / dudas:** Ninguna; `node --check` y la prueba unitaria de `escaparHTML` pasaron correctamente. Queda pendiente la prueba visual en navegador si deseas verificar con un perfil compartido.
+
+
+### 2026-12-08 - Micro-interacciones móviles en la sección Entrenar
+- **Pedido:** Hacer la sección Entrenar más interactiva en el celular (animación al marcar `✓`, vibración corta, transición suave en barra de progreso y salto de foco automático entre campos), respetando `prefers-reduced-motion` y sin cambiar guardado ni backend.
+- **Archivos modificados:** `css/components.css`, `js/modules/entreno.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se reemplazó la reconstrucción completa de `#contenedor-series-vivo` al pulsar `✓` por el cambio directo de clases de la fila y `actualizarBarraProgreso()`, permitiendo animar el botón con `@keyframes checkPop` y deslizar suavemente `.progress-bar-fill`. Se añadió vibración corta (`navigator.vibrate(40)`) al completar, salto de foco con `Enter` + `enterkeyhint` (`peso` → `repeticiones` → `rir` → `✓`), y `@media (prefers-reduced-motion: reduce)`.
+- **Cómo probarlo:** Iniciar un entrenamiento en móvil o DevTools, escribir en peso/reps/RIR pulsando Siguiente/Enter para comprobar el salto de foco, y marcar varias series con `✓` verificando la animación, vibración y avance suave de la barra (y comprobar con `prefers-reduced-motion` activado que las animaciones se desactivan).
+- **Pendiente / dudas:** Ninguna; `node --check` pasó sin errores y queda pendiente probar la vibración y teclado virtual en un celular real.
+
+
+### 2026-12-08 - Estilo móvil, contraste y estados claros en Rutinas
+- **Pedido:** Aplicar el mismo estilo móvil de Entrenar a la sección Rutinas (área táctil mínima de 44px, buen contraste en tema claro/oscuro y estados claros de carga y vacío).
+- **Archivos modificados:** `css/components.css`, `js/modules/rutinas.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se ampliaron a `>= 44px` los botones `.btn-icon-remove` y `.btn-borrar-text`, y a `46px–48px` con `1rem` los inputs, selects y botones principales dentro de `#sec-rutinas`. Se reemplazaron bordes/fondos fijos por `var(--border)` y `var(--surface-alt)` mejorando contraste en tema claro, y en `cargarRutinas()` se añadieron estados `"Cargando rutinas…"`, `"Aún no tienes rutinas"` y captura de errores con `try/catch`.
+- **Cómo probarlo:** Abrir la pestaña Rutinas en vista móvil en tema oscuro y tema claro, probar crear/asignar/quitar/eliminar y comprobar el estado vacío en una cuenta sin rutinas y durante la carga.
+- **Pendiente / dudas:** Ninguna; `node --check` pasó sin errores y queda pendiente revisar Ejercicios o Progreso si el usuario decide continuar con ellas.
+
+
+### 2026-12-08 - Rediseño visual completo (Dark Electric Fitness + tema claro)
+- **Pedido:** Rediseñar toda la app con estética fitness premium (tema oscuro con acento verde lima eléctrico, degradados, tipografía más grande y en negrita, cifras grandes en entrenamiento, dock inferior con ícono activo resaltado y animaciones respetando `prefers-reduced-motion`), manteniendo el tema claro y sin tocar JS ni backend.
+- **Archivos modificados:** `css/variables.css`, `css/main.css`, `css/components.css`, `index.html`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se definió la nueva paleta en `css/variables.css` (lima eléctrico `#b8ff2c` en oscuro y `#5aa300` contrastado en tema claro) y se eliminó el `:root` duplicado en `css/components.css`. Se escaló la tipografía (`h1` 2rem, inputs de series a `1.25rem` 800, KPIs a `1.5rem`, cronómetro a `1.35rem`), se añadieron tarjetas `24px` con degradado y animación de entrada (`cardEnter` / `sectionFadeIn`), botones con degradado eléctrico y resplandor, barra de progreso luminosa, dock inferior con ícono activo iluminado, y `@media (prefers-reduced-motion: reduce)`. En `index.html` se añadió `<meta name="theme-color" content="#080a0e" />`.
+- **Cómo probarlo:** Abrir la app en móvil o DevTools (360px–430px), recorrer Acceso, Entrenar, Rutinas, Ejercicios y Progreso alternando tema oscuro y claro, marcar series con `✓` y probar también con `prefers-reduced-motion` activado.
+- **Pendiente / dudas:** Ninguna; todas las variables CSS fueron verificadas contra `css/variables.css` y queda pendiente la inspección visual en navegador/móvil.
+
+
+### 2026-12-08 - Rediseño visual limpio estilo tabla (tema oscuro azul vivo + tema claro)
+- **Pedido:** Rediseñar toda la app con estilo moderno y limpio tipo apps de entrenamiento (fondo casi negro, tarjetas gris oscuro, acento azul vivo `#1a8cff`, pantalla de entreno tipo tabla, filas con cambio de color/animación corta al marcar `✓`, cronómetro grande, barra inferior resaltada, transiciones 150–250ms y `prefers-reduced-motion`), manteniendo tema claro y sin tocar JS ni backend.
+- **Archivos modificados:** `css/variables.css`, `css/main.css`, `css/components.css`, `index.html`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se actualizó la paleta en `css/variables.css` (`#0b0d10`, `#15181e`, `#1e232b`, `#1a8cff` en oscuro y `#f4f6f9`, `#ffffff`, `#0f7ae5` en tema claro) con radios consistentes (`16px` / `12px`). En `css/components.css` se estilizó `#contenedor-series-vivo .card` como tabla limpia de series (encabezado en mayúsculas, filas separadas por divisores de `1px`, números `1.15rem` en negrita y animación `serieCompletadaFlash` + `checkPop` al completar), botón principal grande (`52px`), cronómetro con tiempo `1.4rem` y dock inferior con elemento activo resaltado en azul, respetando `prefers-reduced-motion`. En `index.html` se ajustó `theme-color` a `#0b0d10`.
+- **Cómo probarlo:** Abrir la app en móvil o DevTools, probar Entrenar (iniciar sesión, editar pesos/reps, marcar `✓` y revisar tabla + cronómetro), Rutinas, Ejercicios y Progreso alternando tema oscuro y claro.
+- **Pendiente / dudas:** Ninguna; las 22 variables CSS usadas fueron validadas y queda pendiente la revisión visual en navegador/móvil.
+
+
+### 2026-12-08 - Rediseño estructural de la sección Entrenar (cabecera fija, tabla y + Añadir serie)
+- **Pedido:** Rediseñar la estructura y layout de la sección Entrenar (cabecera fija con tiempo transcurrido y botón Finalizar, tarjetas de ejercicio con tabla de 4 columnas `SERIE | KG | REPS | ✓`, botón `+ Añadir serie` al final de cada ejercicio, cronómetro inferior claro con tiempo grande y mayor aire visual), sin tocar backend, BD ni la lógica de guardado/API.
+- **Archivos modificados:** `index.html`, `css/components.css`, `js/modules/entreno.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** En `index.html` se agregó `#cabecera-entreno-fija` (`sticky`) con `#tiempo-transcurrido`, `#btn-finalizar-cabecera`, `#btn-cancelar-entreno` y la barra de progreso, separada de `#tarjeta-inicio-entreno`, y se simplificó `#barra-cronometro` con etiqueta y tiempo grande. En `js/modules/entreno.js` se añadió el contador de duración usando `inicioMs`, la tabla de 4 columnas (manteniendo `rir` internamente para no alterar el payload), y el botón `+ Añadir serie` con respaldo en `localStorage`, conservando intactas todas las llamadas `peticionAPI`. En `css/components.css` se aplicó el layout tipo tabla, cabecera fija, botón añadir serie y cronómetro inferior claro.
+- **Cómo probarlo:** Iniciar un entrenamiento en Entrenar, comprobar la cabecera fija con el reloj avanzando al hacer scroll, agregar una serie con `+ Añadir serie`, completar series con `✓`, verificar el cronómetro inferior grande y pulsar Finalizar desde la cabecera o el botón inferior.
+- **Pendiente / dudas:** Ninguna; `node --check` y la validación de los 21 IDs del DOM pasaron correctamente. Queda pendiente la prueba visual y de guardado en navegador/móvil.
+
+
+### 2026-12-08 - Inputs vacíos con placeholder, copiar Anterior, validación de series y caducidad de respaldo
+- **Pedido:** Evitar campos pre-llenados al iniciar entreno: iniciar peso y reps vacíos usando la marca anterior como `placeholder` y texto `"Anterior: ..."`, copiar los valores al tocar `"Anterior: ..."`, impedir marcar `✓` o guardar con peso/reps vacíos resaltando el campo faltante, y descartar `gym_temp_workout_*` si es de otro día (Lima) o tiene > 12h, sin tocar `api/`, BD ni el payload de guardado.
+- **Archivos modificados:** `js/core/storage.js`, `js/modules/entreno.js`, `css/components.css`, `docs/BITACORA.md`
+- **Qué hice y por qué:** En `storage.js` se guarda `inicioMs` y `fechaLima` (`America/Lima`) en cada respaldo temporal y `obtenerEntrenoTemporal()` descarta automáticamente respaldos de otro día calendario en Lima, > 12 horas o sin marca de tiempo. En `entreno.js` los campos `peso` y `repeticiones` inician en `''` con `placeholder` de la marca anterior (`peso_anterior`/`reps_anterior`), la línea `"Anterior: ..."` es un botón tocable que rellena esa fila, y se valida `esSerieValida()` (peso `>= 0` no vacío y reps `> 0`) al pulsar `✓`, al borrar un campo ya marcado y al guardar. En `css/components.css` se añadieron estilos para `.serie-anterior-btn`, `.input-error` y `::placeholder`.
+- **Cómo probarlo:** Iniciar una rutina (los campos deben salir vacíos con placeholder gris), tocar `✓` sin llenar datos (resalta en rojo el campo faltante), tocar `"Anterior: ..."` para autocompletar esa fila, marcar `✓` y guardar; además, probar en DevTools modificando `fechaLima` o `inicioMs` de `gym_temp_workout_*` en `localStorage` y recargando para comprobar que se descarta.
+- **Pendiente / dudas:** Ninguna; `node --check` y 4 pruebas unitarias de caducidad en `Storage` pasaron correctamente. Queda pendiente la prueba manual completa en navegador/móvil.

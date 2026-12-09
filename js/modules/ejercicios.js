@@ -1,5 +1,6 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
+import { escaparHTML } from '../core/utils.js';
 import { cargarRutinas } from './rutinas.js';
 
 const PLANTILLA_BASE = {
@@ -62,12 +63,6 @@ const PLANTILLA_BASE = {
     }
   ]
 };
-
-function escaparHTML(valor) {
-  return String(valor ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
 
 export async function cargarEjercicios() {
   const targetId = AppState.obtenerTargetId();

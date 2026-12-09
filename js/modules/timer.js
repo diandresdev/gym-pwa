@@ -1,6 +1,7 @@
 let intervaloTimer = null;
 let tiempoFinMs = 0;
 let wakeLock = null;
+let audioCtx = null;
 
 // Mantiene la pantalla del celular encendida durante el entrenamiento
 export async function activarPantallaEncendida() {
@@ -20,6 +21,20 @@ export async function liberarPantallaEncendida() {
   }
 }
 
+// Reutiliza y desbloquea el contexto de audio durante un gesto del usuario
+function obtenerAudioContext() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+
+  if (!audioCtx || audioCtx.state === 'closed') {
+    audioCtx = new AudioCtx();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
 // Genera una alarma limpia sin necesitar archivos MP3 externos
 function emitirAlarmaFinDescanso() {
   if ('vibrate' in navigator) {
@@ -27,27 +42,34 @@ function emitirAlarmaFinDescanso() {
   }
 
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new AudioCtx();
-
-    [0, 0.25].forEach(offset => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
-      gain.gain.setValueAtTime(0.25, ctx.currentTime + offset);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + offset);
-      osc.stop(ctx.currentTime + offset + 0.18);
-    });
+    const ctx = obtenerAudioContext();
+    if (ctx) {
+      [0, 0.25].forEach(offset => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
+        gain.gain.setValueAtTime(0.25, ctx.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + offset);
+        osc.stop(ctx.currentTime + offset + 0.18);
+      });
+    }
   } catch (_) {}
 
   if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification('¡Descanso terminado!', {
-      body: 'Es hora de tu siguiente serie.'
-    });
+    const opciones = { body: 'Es hora de tu siguiente serie.' };
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready
+        .then(reg => reg.showNotification('¡Descanso terminado!', opciones))
+        .catch(() => {});
+    } else {
+      try {
+        new Notification('¡Descanso terminado!', opciones);
+      } catch (_) {}
+    }
   }
 }
 
@@ -57,28 +79,37 @@ function formatearSegundos(totalSegundos) {
   return `${String(min).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
 }
 
+// Calcula siempre contra tiempoFinMs para no depender de ticks de setInterval
+function actualizarCronometro() {
+  if (tiempoFinMs <= 0) return;
+
+  const restanteSeg = Math.max(0, Math.ceil((tiempoFinMs - Date.now()) / 1000));
+  const textoTiempo = document.getElementById('tiempo-restante');
+  if (textoTiempo) {
+    textoTiempo.textContent = formatearSegundos(restanteSeg);
+  }
+
+  if (restanteSeg <= 0) {
+    // Detener antes de sonar evita alarmas duplicadas si coinciden eventos al volver
+    detenerCronometro();
+    emitirAlarmaFinDescanso();
+  }
+}
+
 export function iniciarCronometro(segundos = 120) {
   detenerCronometro();
+  obtenerAudioContext();
 
   const barra = document.getElementById('barra-cronometro');
-  const textoTiempo = document.getElementById('tiempo-restante');
-
   tiempoFinMs = Date.now() + segundos * 1000;
-  barra.classList.remove('hidden');
-  textoTiempo.textContent = formatearSegundos(segundos);
+  if (barra) barra.classList.remove('hidden');
 
-  intervaloTimer = setInterval(() => {
-    const restanteSeg = Math.max(0, Math.ceil((tiempoFinMs - Date.now()) / 1000));
-    textoTiempo.textContent = formatearSegundos(restanteSeg);
-
-    if (restanteSeg <= 0) {
-      detenerCronometro();
-      emitirAlarmaFinDescanso();
-    }
-  }, 300);
+  actualizarCronometro();
+  intervaloTimer = setInterval(actualizarCronometro, 300);
 }
 
 export function detenerCronometro() {
+  tiempoFinMs = 0;
   if (intervaloTimer) {
     clearInterval(intervaloTimer);
     intervaloTimer = null;
@@ -88,13 +119,14 @@ export function detenerCronometro() {
 }
 
 export function initTimer() {
-  document.getElementById('btn-saltar-timer').addEventListener('click', detenerCronometro);
+  document.getElementById('btn-saltar-timer')?.addEventListener('click', detenerCronometro);
 
-  // Si el usuario vuelve a abrir la pantalla, recalcula al instante
+  // Si el usuario vuelve a abrir la pantalla o la app, recalcula y dispara alarma si ya venció
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && intervaloTimer) {
-      const restanteSeg = Math.max(0, Math.ceil((tiempoFinMs - Date.now()) / 1000));
-      document.getElementById('tiempo-restante').textContent = formatearSegundos(restanteSeg);
+    if (document.visibilityState === 'visible') {
+      actualizarCronometro();
     }
   });
+  window.addEventListener('focus', actualizarCronometro);
+  window.addEventListener('pageshow', actualizarCronometro);
 }
