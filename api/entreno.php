@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config/auth_guard.php';
+date_default_timezone_set('America/Lima');
 
 $usuario = exigirUsuario($pdo);
 $metodo = $_SERVER['REQUEST_METHOD'];
@@ -79,9 +80,10 @@ if ($metodo === 'POST') {
     try {
         $pdo->beginTransaction();
 
+        // Usar fecha actual de Perú (UTC-5) para evitar desfase con servidor UTC
         $stmtInsert = $pdo->prepare("
             INSERT INTO historial_series (usuario_id, ejercicio_id, fecha, numero_serie, peso, repeticiones, rir)
-            VALUES (?, ?, CURRENT_DATE, ?, ?, ?, ?)
+            VALUES (?, ?, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date, ?, ?, ?, ?)
         ");
 
         $guardadas = 0;

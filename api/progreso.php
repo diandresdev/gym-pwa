@@ -27,6 +27,7 @@ if ($accion === 'grafico') {
 if ($accion === 'historial') {
     $rango = ($_GET['rango'] ?? 'semana') === 'mes' ? '30 days' : '7 days';
 
+    // Comparar contra la fecha actual de Perú (UTC-5) para coincidir con entreno.php
     $stmt = $pdo->prepare("
         SELECT TO_CHAR(h.fecha, 'YYYY-MM-DD') AS fecha_dia,
                e.nombre AS ejercicio,
@@ -37,7 +38,7 @@ if ($accion === 'historial') {
         FROM historial_series h
         INNER JOIN ejercicios e ON e.id = h.ejercicio_id
         WHERE h.usuario_id = ? 
-          AND h.fecha >= CURRENT_DATE - INTERVAL '$rango'
+          AND h.fecha >= ((CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date - INTERVAL '$rango')::date
         GROUP BY TO_CHAR(h.fecha, 'YYYY-MM-DD'), e.nombre, e.grupo_muscular
         ORDER BY fecha_dia DESC, e.nombre ASC
     ");
