@@ -240,21 +240,88 @@ input:focus, select:focus {
 }
 
 /* =========================================================
-   SECCIÓN 1: ENTRENAR (ESTILO TABLA LIMPIA)
+   SECCIÓN 1: ENTRENAR (CABECERA FIJA + TABLA DE 4 COLUMNAS)
    ========================================================= */
 #sec-entrenar {
-  padding-bottom: 88px;
+  padding-bottom: 96px;
 }
 
-#titulo-entreno-hoy {
-  font-size: 1.4rem;
+.entreno-sticky-header {
+  position: sticky;
+  top: 8px;
+  z-index: 80;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.entreno-sticky-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.entreno-sticky-meta {
+  min-width: 0;
+}
+
+.entreno-sticky-meta h3 {
+  font-size: 1.08rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entreno-elapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 0.86rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.entreno-sticky-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#btn-finalizar-cabecera {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
 }
 
 #btn-cancelar-entreno {
   flex-shrink: 0;
-  min-height: 42px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+
+.entreno-sticky-progreso {
+  margin-top: 10px;
+}
+
+.entreno-progreso-texto {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+#titulo-entreno-hoy {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 #btn-iniciar-entreno,
@@ -270,45 +337,57 @@ input:focus, select:focus {
 }
 
 #contenedor-series-vivo .card {
-  padding: 18px 14px;
+  padding: 20px 16px;
+  margin-bottom: 18px;
 }
 
-#contenedor-series-vivo .card > div:first-child {
-  padding: 0 4px 10px;
+.entreno-ej-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px 12px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 8px !important;
+  margin-bottom: 6px;
 }
 
-#contenedor-series-vivo .card > .serie-row.muted {
-  padding: 4px 6px 8px;
+.entreno-ej-header h3 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.serie-table-head {
+  padding: 6px 6px 10px;
   margin-top: 2px;
   border-bottom: 1px solid var(--border);
-  font-size: 0.68rem !important;
-  font-weight: 700 !important;
+  font-size: 0.7rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  text-align: center;
 }
 
 .serie-row {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1.15fr) minmax(0, 1fr) 56px 48px;
-  gap: 8px;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 50px;
+  gap: 10px;
   align-items: center;
-  margin-top: 6px;
 }
 
 .serie-row > strong {
   color: var(--text-muted);
-  font-size: 0.92rem;
-  font-weight: 700;
+  font-size: 0.96rem;
+  font-weight: 800;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
 .serie-row input {
   margin: 0;
-  min-height: 46px;
-  padding: 8px 4px;
-  font-size: 1.15rem;
+  min-height: 48px;
+  padding: 8px 6px;
+  font-size: 1.2rem;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -325,6 +404,17 @@ input:focus, select:focus {
   background: var(--surface);
 }
 
+.serie-row input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.65;
+  font-weight: 600;
+}
+
+.serie-row input.input-error {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 2px var(--danger-bg);
+}
+
 .serie-row input::-webkit-outer-spin-button,
 .serie-row input::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -332,11 +422,12 @@ input:focus, select:focus {
 }
 
 .serie-row button[data-check-ej] {
-  min-height: 44px;
-  min-width: 46px;
-  font-size: 1.05rem;
+  min-height: 46px;
+  min-width: 48px;
+  font-size: 1.1rem;
   font-weight: 700;
   border-radius: 10px;
+  padding: 0;
 }
 
 .serie-row button[data-check-ej]:focus-visible {
@@ -346,7 +437,7 @@ input:focus, select:focus {
 
 .serie-item {
   margin-top: 0;
-  padding: 10px 6px 12px;
+  padding: 12px 6px;
   border-radius: 10px;
   background: transparent;
   border: none;
@@ -354,14 +445,42 @@ input:focus, select:focus {
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.serie-item:last-child {
+.serie-item:last-of-type {
   border-bottom: none;
-  padding-bottom: 4px;
 }
 
-.serie-item > p {
-  padding-left: 2px;
-  font-size: 0.74rem !important;
+.serie-anterior {
+  margin-top: 6px;
+  padding-left: 6px;
+  font-size: 0.74rem;
+}
+
+.serie-anterior-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 5px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.serie-anterior-btn strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.serie-anterior-btn:active,
+.serie-anterior-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-glow);
+  color: var(--text);
 }
 
 @keyframes serieCompletadaFlash {
@@ -376,7 +495,6 @@ input:focus, select:focus {
   animation: serieCompletadaFlash 0.22s ease;
 }
 
-.serie-item.serie-completada > strong,
 .serie-item.serie-completada .serie-row > strong {
   color: var(--success);
 }
@@ -400,14 +518,21 @@ input:focus, select:focus {
   animation: checkPop 0.2s ease;
 }
 
+.btn-add-serie {
+  margin-top: 12px;
+  min-height: 44px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
 /* Barra de progreso */
 .progress-bar-wrap {
   width: 100%;
-  height: 8px;
+  height: 7px;
   background: var(--surface-alt);
   border-radius: 999px;
   overflow: hidden;
-  margin: 10px 0 6px;
+  margin: 8px 0 0;
 }
 
 .progress-bar-fill {
@@ -417,13 +542,13 @@ input:focus, select:focus {
   transition: width 0.24s ease;
 }
 
-/* Cronómetro flotante */
+/* Cronómetro inferior de descanso */
 .timer-banner {
   position: fixed;
-  bottom: 94px;
+  bottom: 88px;
   left: 50%;
   transform: translateX(-50%);
-  width: calc(100% - 32px);
+  width: calc(100% - 28px);
   max-width: 440px;
   background: var(--surface);
   color: var(--text);
@@ -434,22 +559,35 @@ input:focus, select:focus {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  font-weight: 700;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px var(--accent-glow);
-  z-index: 90;
+  z-index: 95;
+}
+
+.timer-info {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.timer-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 
 #tiempo-restante {
-  font-size: 1.4rem;
+  font-size: 1.7rem;
   font-weight: 800;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
-  margin-left: 4px;
+  line-height: 1;
 }
 
 #btn-saltar-timer {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 16px;
 }
 
@@ -663,12 +801,12 @@ input:focus, select:focus {
   }
 
   #contenedor-series-vivo .card {
-    padding: 16px 12px;
+    padding: 18px 14px;
   }
 
   .serie-row {
-    grid-template-columns: 28px minmax(0, 1.15fr) minmax(0, 1fr) 50px 46px;
-    gap: 6px;
+    grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr) 48px;
+    gap: 8px;
   }
 }
 

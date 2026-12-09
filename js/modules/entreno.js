@@ -5,6 +5,53 @@ import { escaparHTML } from '../core/utils.js';
 import { iniciarCronometro, detenerCronometro, activarPantallaEncendida, liberarPantallaEncendida } from './timer.js';
 
 let estadoEntrenoVivo = null;
+let intervaloTranscurrido = null;
+
+function esNumeroNoNegativo(valor) {
+  const txt = String(valor ?? '').trim();
+  return txt !== '' && !Number.isNaN(Number(txt)) && Number(txt) >= 0;
+}
+
+function esRepeticionValida(valor) {
+  const txt = String(valor ?? '').trim();
+  return txt !== '' && !Number.isNaN(Number(txt)) && Number(txt) > 0;
+}
+
+function esSerieValida(serie) {
+  return esNumeroNoNegativo(serie.peso) && esRepeticionValida(serie.repeticiones);
+}
+
+function formatearDuracion(ms) {
+  const totalSeg = Math.max(0, Math.floor(ms / 1000));
+  const horas = Math.floor(totalSeg / 3600);
+  const mins = Math.floor((totalSeg % 3600) / 60);
+  const segs = totalSeg % 60;
+  if (horas > 0) {
+    return `${horas}:${String(mins).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
+}
+
+function actualizarTiempoTranscurrido() {
+  const el = document.getElementById('tiempo-transcurrido');
+  if (!el || !estadoEntrenoVivo?.inicioMs) return;
+  el.textContent = formatearDuracion(Date.now() - estadoEntrenoVivo.inicioMs);
+}
+
+function iniciarRelojEntreno() {
+  detenerRelojEntreno();
+  actualizarTiempoTranscurrido();
+  intervaloTranscurrido = setInterval(actualizarTiempoTranscurrido, 1000);
+}
+
+function detenerRelojEntreno() {
+  if (intervaloTranscurrido) {
+    clearInterval(intervaloTranscurrido);
+    intervaloTranscurrido = null;
+  }
+  const el = document.getElementById('tiempo-transcurrido');
+  if (el) el.textContent = '00:00';
+}
 
 function obtenerDiaSemanaISO() {
   const selectDia = document.getElementById('select-dia-entreno');
@@ -22,17 +69,17 @@ function guardarRespaldoLocal() {
 }
 
 function actualizarInterfazEstado(enCurso) {
-  const btnIniciar = document.getElementById('btn-iniciar-entreno');
+  const tarjetaInicio = document.getElementById('tarjeta-inicio-entreno');
+  const cabeceraFija = document.getElementById('cabecera-entreno-fija');
+  const btnFinalizarCabecera = document.getElementById('btn-finalizar-cabecera');
   const btnCancelar = document.getElementById('btn-cancelar-entreno');
   const btnCancelarAbajo = document.getElementById('btn-cancelar-entreno-abajo');
-  const cajaSelectorDia = document.getElementById('caja-selector-dia-entreno');
-  const wrapProgreso = document.getElementById('progreso-entreno-wrap');
   const badgeEstado = document.getElementById('badge-estado-entreno');
   const soloLectura = AppState.esModoLectura();
 
-  if (btnIniciar) btnIniciar.classList.toggle('hidden', enCurso);
-  if (cajaSelectorDia) cajaSelectorDia.classList.toggle('hidden', enCurso);
-  if (wrapProgreso) wrapProgreso.classList.toggle('hidden', !enCurso);
+  if (tarjetaInicio) tarjetaInicio.classList.toggle('hidden', enCurso);
+  if (cabeceraFija) cabeceraFija.classList.toggle('hidden', !enCurso);
+  if (btnFinalizarCabecera) btnFinalizarCabecera.classList.toggle('hidden', !enCurso || soloLectura);
   if (btnCancelar) btnCancelar.classList.toggle('hidden', !enCurso || soloLectura);
   if (btnCancelarAbajo) btnCancelarAbajo.classList.toggle('hidden', !enCurso || soloLectura);
 
@@ -65,6 +112,7 @@ export async function verificarEntrenoPendiente() {
   const btnIniciar = document.getElementById('btn-iniciar-entreno');
 
   if (AppState.esModoLectura()) {
+    detenerRelojEntreno();
     btnIniciar.textContent = 'Ver Rutina del Día';
     btnGuardar.classList.add('hidden');
     actualizarInterfazEstado(false);
@@ -76,12 +124,19 @@ export async function verificarEntrenoPendiente() {
   const respaldo = Storage.obtenerEntrenoTemporal(AppState.usuario.id);
 
   if (respaldo && respaldo.ejercicios && respaldo.ejercicios.length) {
+    if (!respaldo.inicioMs) {
+      respaldo.inicioMs = Date.now();
+    }
     estadoEntrenoVivo = respaldo;
+    const tituloFijo = document.getElementById('titulo-rutina-activa');
+    if (tituloFijo) tituloFijo.textContent = respaldo.rutinaNombre;
     document.getElementById('titulo-entreno-hoy').textContent = respaldo.rutinaNombre;
     document.getElementById('subtitulo-entreno-hoy').textContent = 'Sesión restaurada desde memoria local';
     actualizarInterfazEstado(true);
+    iniciarRelojEntreno();
     renderizarSeriesEnVivo();
   } else {
+    detenerRelojEntreno();
     actualizarInterfazEstado(false);
   }
 }
@@ -91,6 +146,7 @@ export async function cancelarEntrenoActivo() {
 
   Storage.limpiarEntrenoTemporal(AppState.usuario.id);
   estadoEntrenoVivo = null;
+  detenerRelojEntreno();
   detenerCronometro();
   await liberarPantallaEncendida();
 
@@ -121,11 +177,14 @@ export async function cargarEntrenoDelDia() {
       return;
     }
 
+    const tituloFijo = document.getElementById('titulo-rutina-activa');
+    if (tituloFijo) tituloFijo.textContent = datos.rutina.nombre;
     document.getElementById('titulo-entreno-hoy').textContent = datos.rutina.nombre;
     document.getElementById('subtitulo-entreno-hoy').textContent = 'Marca cada serie con (✓) para activar el descanso';
 
     estadoEntrenoVivo = {
       rutinaNombre: datos.rutina.nombre,
+      inicioMs: Date.now(),
       ejercicios: datos.ejercicios.map(ej => {
         const totalSeries = Number(ej.series_objetivo) || 3;
         const seriesArr = [];
@@ -134,9 +193,11 @@ export async function cargarEntrenoDelDia() {
           const ant = (ej.marca_anterior || []).find(m => Number(m.numero_serie) === i) || null;
           seriesArr.push({
             numero_serie: i,
-            peso: ant ? ant.peso : '',
-            repeticiones: ant ? ant.repeticiones : '',
+            peso: '',
+            repeticiones: '',
             rir: ant ? ant.rir : 1,
+            peso_anterior: ant ? String(ant.peso) : '',
+            reps_anterior: ant ? String(ant.repeticiones) : '',
             completada: false,
             texto_anterior: ant ? `${ant.peso}kg × ${ant.repeticiones} (RIR ${ant.rir})` : 'Sin marca previa'
           });
@@ -155,6 +216,7 @@ export async function cargarEntrenoDelDia() {
     await activarPantallaEncendida();
     guardarRespaldoLocal();
     actualizarInterfazEstado(true);
+    iniciarRelojEntreno();
     renderizarSeriesEnVivo();
   } catch (err) {
     alert(err.message);
@@ -176,54 +238,80 @@ function renderizarSeriesEnVivo() {
 
   contenedor.innerHTML = estadoEntrenoVivo.ejercicios.map((ej, ejIdx) => `
     <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <div class="entreno-ej-header">
         <h3>${escaparHTML(ej.nombre)}</h3>
         <span class="badge">${escaparHTML(ej.grupo_muscular)}</span>
       </div>
 
-      <div class="serie-row muted" style="font-size: 0.74rem; font-weight: 600; text-align: center;">
+      <div class="serie-row serie-table-head muted">
         <span>Serie</span>
-        <span>Peso (kg)</span>
+        <span>KG</span>
         <span>Reps</span>
-        <span>RIR</span>
-        <span>Listo</span>
+        <span>✓</span>
       </div>
 
-      ${ej.series.map((s, sIdx) => `
-        <div class="serie-item ${s.completada ? 'serie-completada' : ''}">
-          <p class="muted" style="font-size: 0.74rem; margin-bottom: 4px;">
-            Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
-          </p>
-          <div class="serie-row">
-            <strong style="text-align: center;">#${escaparHTML(s.numero_serie)}</strong>
-            <input type="number" step="0.5" enterkeyhint="next" placeholder="kg" value="${escaparHTML(s.peso)}" 
-              data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="peso" ${soloLectura ? 'disabled' : ''} />
-            <input type="number" enterkeyhint="next" placeholder="reps" value="${escaparHTML(s.repeticiones)}" 
-              data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="repeticiones" ${soloLectura ? 'disabled' : ''} />
-            <input type="number" min="0" max="5" enterkeyhint="done" placeholder="RIR" value="${escaparHTML(s.rir)}" 
-              data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="rir" ${soloLectura ? 'disabled' : ''} />
-            <button type="button" class="btn ${s.completada ? 'btn-check-done' : 'btn-outline'}" 
-              style="padding: 10px 0;" data-check-ej="${ejIdx}" data-check-serie="${sIdx}" ${soloLectura ? 'disabled' : ''}>
-              ✓
-            </button>
+      ${ej.series.map((s, sIdx) => {
+        const tieneMarcaPrevia = String(s.peso_anterior ?? '') !== '' && String(s.reps_anterior ?? '') !== '';
+        return `
+          <div class="serie-item ${s.completada ? 'serie-completada' : ''}">
+            <div class="serie-row">
+              <strong>#${escaparHTML(s.numero_serie)}</strong>
+              <input type="number" step="0.5" enterkeyhint="next" placeholder="${escaparHTML(s.peso_anterior || 'kg')}" value="${escaparHTML(s.peso)}" 
+                data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="peso" ${soloLectura ? 'disabled' : ''} />
+              <input type="number" enterkeyhint="done" placeholder="${escaparHTML(s.reps_anterior || 'reps')}" value="${escaparHTML(s.repeticiones)}" 
+                data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="repeticiones" ${soloLectura ? 'disabled' : ''} />
+              <button type="button" class="btn ${s.completada ? 'btn-check-done' : 'btn-outline'}" 
+                data-check-ej="${ejIdx}" data-check-serie="${sIdx}" ${soloLectura ? 'disabled' : ''}>
+                ✓
+              </button>
+            </div>
+            ${tieneMarcaPrevia && !soloLectura ? `
+              <button type="button" class="serie-anterior-btn" data-copiar-ej="${ejIdx}" data-copiar-serie="${sIdx}" title="Tocar para copiar valores anteriores">
+                Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
+              </button>
+            ` : `
+              <p class="muted serie-anterior">
+                Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
+              </p>
+            `}
           </div>
-        </div>
-      `).join('')}
+        `;
+      }).join('')}
+
+      ${!soloLectura ? `
+        <button type="button" class="btn btn-outline btn-add-serie" data-add-serie="${ejIdx}">
+          + Añadir serie
+        </button>
+      ` : ''}
     </div>
   `).join('');
 
   btnGuardar.classList.toggle('hidden', soloLectura);
 
-  const siguienteCampo = { peso: 'repeticiones', repeticiones: 'rir' };
-
   contenedor.querySelectorAll('input[data-campo]').forEach(input => {
     input.addEventListener('input', () => {
       const { ej, serie, campo } = input.dataset;
-      estadoEntrenoVivo.ejercicios[ej].series[serie][campo] = input.value;
+      const serieObj = estadoEntrenoVivo.ejercicios[ej].series[serie];
+      serieObj[campo] = input.value;
+      input.classList.remove('input-error');
+
+      // Si borra un valor requerido de una serie marcada, se desmarca para no guardar vacíos
+      if (serieObj.completada && !esSerieValida(serieObj)) {
+        serieObj.completada = false;
+        const serieItem = input.closest('.serie-item');
+        const btnCheck = serieItem?.querySelector('button[data-check-ej]');
+        if (serieItem) serieItem.classList.remove('serie-completada');
+        if (btnCheck) {
+          btnCheck.classList.remove('btn-check-done');
+          btnCheck.classList.add('btn-outline');
+        }
+        actualizarBarraProgreso();
+      }
+
       guardarRespaldoLocal();
     });
 
-    // Al pulsar Enter/Siguiente en el teclado móvil, avanza al siguiente campo o al check
+    // Al pulsar Enter/Siguiente en el teclado móvil, avanza de KG a REPS y luego al check
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -231,13 +319,65 @@ function renderizarSeriesEnVivo() {
       const fila = input.closest('.serie-row');
       if (!fila) return;
 
-      const campoDestino = siguienteCampo[input.dataset.campo];
-      if (campoDestino) {
-        fila.querySelector(`input[data-campo="${campoDestino}"]`)?.focus();
+      if (input.dataset.campo === 'peso') {
+        fila.querySelector('input[data-campo="repeticiones"]')?.focus();
       } else {
         input.blur();
         fila.querySelector('button[data-check-ej]')?.focus();
       }
+    });
+  });
+
+  contenedor.querySelectorAll('button[data-copiar-ej]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ejIdx = Number(btn.dataset.copiarEj);
+      const sIdx = Number(btn.dataset.copiarSerie);
+      const serieObj = estadoEntrenoVivo.ejercicios[ejIdx]?.series[sIdx];
+      if (!serieObj) return;
+
+      serieObj.peso = serieObj.peso_anterior ?? '';
+      serieObj.repeticiones = serieObj.reps_anterior ?? '';
+
+      const serieItem = btn.closest('.serie-item');
+      const inputPeso = serieItem?.querySelector('input[data-campo="peso"]');
+      const inputReps = serieItem?.querySelector('input[data-campo="repeticiones"]');
+      if (inputPeso) {
+        inputPeso.value = serieObj.peso;
+        inputPeso.classList.remove('input-error');
+      }
+      if (inputReps) {
+        inputReps.value = serieObj.repeticiones;
+        inputReps.classList.remove('input-error');
+      }
+
+      guardarRespaldoLocal();
+    });
+  });
+
+  contenedor.querySelectorAll('button[data-add-serie]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ejIdx = Number(btn.dataset.addSerie);
+      const ejercicio = estadoEntrenoVivo.ejercicios[ejIdx];
+      if (!ejercicio) return;
+
+      const ultima = ejercicio.series[ejercicio.series.length - 1] || null;
+      const pesoAnt = ultima ? (String(ultima.peso || ultima.peso_anterior || '')) : '';
+      const repsAnt = ultima ? (String(ultima.repeticiones || ultima.reps_anterior || '')) : '';
+      const tieneRef = pesoAnt !== '' && repsAnt !== '';
+
+      ejercicio.series.push({
+        numero_serie: ejercicio.series.length + 1,
+        peso: '',
+        repeticiones: '',
+        rir: ultima ? ultima.rir : 1,
+        peso_anterior: pesoAnt,
+        reps_anterior: repsAnt,
+        completada: false,
+        texto_anterior: tieneRef ? `${pesoAnt}kg × ${repsAnt}` : 'Sin marca previa'
+      });
+
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
     });
   });
 
@@ -246,12 +386,26 @@ function renderizarSeriesEnVivo() {
       const ejIdx = Number(btn.dataset.checkEj);
       const sIdx = Number(btn.dataset.checkSerie);
       const serieObj = estadoEntrenoVivo.ejercicios[ejIdx].series[sIdx];
+      const serieItem = btn.closest('.serie-item');
+
+      if (!serieObj.completada) {
+        const pesoOk = esNumeroNoNegativo(serieObj.peso);
+        const repsOk = esRepeticionValida(serieObj.repeticiones);
+
+        if (!pesoOk || !repsOk) {
+          const inputPeso = serieItem?.querySelector('input[data-campo="peso"]');
+          const inputReps = serieItem?.querySelector('input[data-campo="repeticiones"]');
+          if (inputPeso) inputPeso.classList.toggle('input-error', !pesoOk);
+          if (inputReps) inputReps.classList.toggle('input-error', !repsOk);
+          (!pesoOk ? inputPeso : inputReps)?.focus();
+          return;
+        }
+      }
 
       serieObj.completada = !serieObj.completada;
       guardarRespaldoLocal();
 
       // Actualizar solo la fila y la barra evita re-renderizar todo y conserva la animación
-      const serieItem = btn.closest('.serie-item');
       if (serieItem) serieItem.classList.toggle('serie-completada', serieObj.completada);
       btn.classList.toggle('btn-check-done', serieObj.completada);
       btn.classList.toggle('btn-outline', !serieObj.completada);
@@ -274,11 +428,11 @@ async function finalizarYGuardarEntreno() {
   const seriesParaEnviar = [];
   estadoEntrenoVivo.ejercicios.forEach(ej => {
     ej.series.forEach(s => {
-      if (s.completada && Number(s.repeticiones) > 0) {
+      if (s.completada && esSerieValida(s)) {
         seriesParaEnviar.push({
           ejercicio_id: ej.ejercicio_id,
           numero_serie: s.numero_serie,
-          peso: Number(s.peso) || 0,
+          peso: Number(s.peso),
           repeticiones: Number(s.repeticiones),
           rir: Number(s.rir) || 0
         });
@@ -287,7 +441,7 @@ async function finalizarYGuardarEntreno() {
   });
 
   if (!seriesParaEnviar.length) {
-    alert('Marca al menos una serie con el botón (✓) y pon las repeticiones antes de guardar.');
+    alert('Completa el peso, las repeticiones y marca al menos una serie con (✓) antes de guardar.');
     return;
   }
 
@@ -295,6 +449,7 @@ async function finalizarYGuardarEntreno() {
     const res = await peticionAPI('entreno.php', 'POST', { series: seriesParaEnviar });
     Storage.limpiarEntrenoTemporal(AppState.usuario.id);
     estadoEntrenoVivo = null;
+    detenerRelojEntreno();
     detenerCronometro();
     await liberarPantallaEncendida();
 
@@ -316,6 +471,7 @@ async function finalizarYGuardarEntreno() {
 export function initEntreno() {
   document.getElementById('btn-iniciar-entreno').addEventListener('click', cargarEntrenoDelDia);
   document.getElementById('btn-guardar-sesion').addEventListener('click', finalizarYGuardarEntreno);
+  document.getElementById('btn-finalizar-cabecera')?.addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-cancelar-entreno')?.addEventListener('click', cancelarEntrenoActivo);
   document.getElementById('btn-cancelar-entreno-abajo')?.addEventListener('click', cancelarEntrenoActivo);
 }
