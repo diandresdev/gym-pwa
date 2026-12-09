@@ -11,9 +11,12 @@
 
 body {
   background-color: var(--bg);
+  background-image: var(--bg-glow);
+  background-attachment: fixed;
   color: var(--text);
   min-height: 100vh;
-  padding-bottom: 95px;
+  padding-bottom: 104px;
+  line-height: 1.4;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -24,15 +27,49 @@ body {
 }
 
 h1, h2, h3 {
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 2rem;
+}
+
+h2 {
+  font-size: 1.45rem;
+}
+
+h3 {
+  font-size: 1.18rem;
+}
+
+section:not(.hidden) {
+  animation: sectionFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sectionFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .muted {
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.86rem;
 }
 
 .hidden {
   display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  section:not(.hidden) {
+    animation: none;
+  }
 }
