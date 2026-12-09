@@ -139,28 +139,47 @@
           </div>
         </div>
 
-        <!-- Tarjeta de inicio (cuando no hay entrenamiento activo) -->
+        <!-- Tarjeta de inicio / Semana Flexible (cuando no hay entrenamiento activo) -->
         <div id="tarjeta-inicio-entreno" class="card">
-          <span class="badge" id="badge-estado-entreno">Listo para entrenar</span>
-          <h3 id="titulo-entreno-hoy" style="margin-top: 10px;">Entrenamiento de Hoy</h3>
-          <p id="subtitulo-entreno-hoy" class="muted" style="margin: 6px 0 14px;">Selecciona el día o inicia tu rutina programada</p>
-
-          <!-- Selector rápido por si quieres entrenar la rutina de otro día -->
-          <div id="caja-selector-dia-entreno" style="margin-bottom: 12px;">
-            <label class="muted" for="select-dia-entreno" style="font-size: 0.82rem;">¿Qué día de rutina quieres entrenar hoy?</label>
-            <select id="select-dia-entreno" style="margin-bottom: 6px;">
-              <option value="auto">Automático (Según el día de hoy)</option>
-              <option value="1">Lunes</option>
-              <option value="2">Martes</option>
-              <option value="3">Miércoles</option>
-              <option value="4">Jueves</option>
-              <option value="5">Viernes</option>
-              <option value="6">Sábado</option>
-              <option value="7">Domingo</option>
-            </select>
+          <div class="week-header">
+            <span class="badge" id="badge-estado-entreno">Tu Semana (Flexible)</span>
+            <div class="week-header-actions">
+              <button type="button" id="btn-restaurar-horario" class="btn-link-amber hidden">Restaurar horario base</button>
+              <span id="etiqueta-hoy" class="week-today-label"></span>
+            </div>
           </div>
 
-          <button type="button" id="btn-iniciar-entreno" class="btn">⚡ Empezar Entrenamiento</button>
+          <div id="tira-semana" class="week-strip" role="tablist" aria-label="Días de la semana"></div>
+
+          <div id="dia-seleccionado-detalle" class="selected-day-card">
+            <div class="selected-day-top">
+              <div>
+                <p id="dia-seleccionado-sub" class="selected-day-sub muted"></p>
+                <h3 id="titulo-entreno-hoy">Entrenamiento de Hoy</h3>
+              </div>
+              <span id="estado-rutina-dia" class="badge hidden">Planificada</span>
+            </div>
+            <p id="subtitulo-entreno-hoy" class="muted selected-day-desc">Selecciona el día o inicia tu rutina programada</p>
+
+            <!-- Selector rápido por si quieres entrenar la rutina de otro día -->
+            <div id="caja-selector-dia-entreno" class="selector-dia-compacto">
+              <label class="muted" for="select-dia-entreno">Día base a entrenar</label>
+              <select id="select-dia-entreno">
+                <option value="auto">Automático (Según el día de hoy)</option>
+                <option value="1">Lunes</option>
+                <option value="2">Martes</option>
+                <option value="3">Miércoles</option>
+                <option value="4">Jueves</option>
+                <option value="5">Viernes</option>
+                <option value="6">Sábado</option>
+                <option value="7">Domingo</option>
+              </select>
+            </div>
+
+            <button type="button" id="btn-iniciar-entreno" class="btn">⚡ Empezar Entrenamiento</button>
+
+            <div id="acciones-dia-extra" class="selected-day-actions hidden"></div>
+          </div>
         </div>
 
         <div id="contenedor-series-vivo"></div>
@@ -174,9 +193,16 @@
 
         <!-- RUTINAS Y DÍAS (integrado dentro de Entreno) -->
         <div id="sec-rutinas" class="rutinas-en-entreno">
-          <h3 class="bloque-titulo">Mis Rutinas</h3>
-          <div class="card">
-            <h3>Crear Día de Rutina</h3>
+          <div class="rutinas-section-header">
+            <h3 class="bloque-titulo">Mis Rutinas</h3>
+            <button type="button" id="btn-toggle-nueva-rutina" class="btn-rutina-nueva" aria-expanded="false">+ Nueva Rutina</button>
+          </div>
+
+          <div id="card-crear-rutina" class="card hidden">
+            <div class="card-nuevo-ej-header">
+              <h3>Crear Día de Rutina</h3>
+              <button type="button" id="btn-cerrar-nueva-rutina" class="btn-icon-remove" aria-label="Cerrar formulario de rutina">✕</button>
+            </div>
             <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
             <select id="rutina-dia">
               <option value="1">Lunes</option>
@@ -190,7 +216,9 @@
             <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
           </div>
 
-          <div class="card">
+          <div id="lista-rutinas" class="rutinas-lista"></div>
+
+          <div id="card-asignar-ejercicio" class="card">
             <h3>Asignar Ejercicio a Día</h3>
             <select id="asig-rutina"></select>
             <select id="asig-ejercicio"></select>
@@ -198,8 +226,17 @@
             <input type="number" id="asig-series" value="3" min="1" max="10" />
             <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
           </div>
+        </div>
 
-          <div id="lista-rutinas"></div>
+        <!-- MODAL DE RUTINA (Mover día / Elegir otra rutina) -->
+        <div id="modal-rutina-accion" class="rutina-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-rutina-titulo">
+          <div class="card rutina-modal-card">
+            <div class="card-nuevo-ej-header">
+              <h3 id="modal-rutina-titulo">Acción</h3>
+              <button type="button" id="btn-cerrar-modal-rutina" class="btn-icon-remove" aria-label="Cerrar ventana">✕</button>
+            </div>
+            <div id="modal-rutina-contenido"></div>
+          </div>
         </div>
       </section>
 

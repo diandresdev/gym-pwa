@@ -75,7 +75,15 @@ function detenerRelojEntreno() {
   if (aviso90) aviso90.classList.add('hidden');
 }
 
-function obtenerDiaSemanaISO() {
+function obtenerDiaSemanaISO(diaBaseOverride = null) {
+  if ((typeof diaBaseOverride === 'number' || typeof diaBaseOverride === 'string') && /^[1-7]$/.test(String(diaBaseOverride))) {
+    return Number(diaBaseOverride);
+  }
+  const btnIniciar = document.getElementById('btn-iniciar-entreno');
+  const diaBoton = btnIniciar?.dataset?.diaBase;
+  if (diaBoton && /^[1-7]$/.test(diaBoton)) {
+    return Number(diaBoton);
+  }
   const selectDia = document.getElementById('select-dia-entreno');
   if (selectDia && selectDia.value !== 'auto') {
     return Number(selectDia.value);
@@ -120,7 +128,7 @@ function actualizarInterfazEstado(enCurso) {
   if (btnCancelarAbajo) btnCancelarAbajo.classList.toggle('hidden', !expandido || soloLectura);
 
   if (badgeEstado) {
-    badgeEstado.textContent = enCurso ? '🔥 Entrenamiento en curso' : 'Listo para entrenar';
+    badgeEstado.textContent = enCurso ? '🔥 Entrenamiento en curso' : 'Tu Semana (Flexible)';
   }
 }
 
@@ -210,11 +218,12 @@ export async function cancelarEntrenoActivo() {
   document.getElementById('contenedor-series-vivo').innerHTML = '';
   document.getElementById('btn-guardar-sesion').classList.add('hidden');
   actualizarInterfazEstado(false);
+  window.dispatchEvent(new CustomEvent('gym:entreno-cancelado'));
 }
 
-export async function cargarEntrenoDelDia() {
+export async function cargarEntrenoDelDia(diaBaseOverride = null) {
   const targetId = AppState.obtenerTargetId();
-  const diaElegido = obtenerDiaSemanaISO();
+  const diaElegido = obtenerDiaSemanaISO(diaBaseOverride);
 
   try {
     if ('Notification' in window && Notification.permission === 'default') {
@@ -522,13 +531,18 @@ async function finalizarYGuardarEntreno() {
     `;
     document.getElementById('btn-guardar-sesion').classList.add('hidden');
     actualizarInterfazEstado(false);
+    window.dispatchEvent(new CustomEvent('gym:entreno-guardado'));
   } catch (err) {
     alert(err.message + ' — Tus series siguen a salvo en la memoria del teléfono.');
   }
 }
 
 export function initEntreno() {
-  document.getElementById('btn-iniciar-entreno').addEventListener('click', cargarEntrenoDelDia);
+  document.getElementById('btn-iniciar-entreno').addEventListener('click', () => cargarEntrenoDelDia());
+  document.getElementById('select-dia-entreno')?.addEventListener('change', () => {
+    const btnIniciar = document.getElementById('btn-iniciar-entreno');
+    if (btnIniciar) btnIniciar.dataset.diaBase = '';
+  });
   document.getElementById('btn-guardar-sesion').addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-finalizar-cabecera')?.addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-minimizar-entreno')?.addEventListener('click', minimizarEntreno);
