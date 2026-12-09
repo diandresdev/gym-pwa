@@ -251,6 +251,36 @@
 
       <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + IMPORTAR JSON -->
       <section id="sec-ejercicios" class="hidden">
+        <div class="ejercicios-toolbar">
+          <div class="search-input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+            </svg>
+            <input type="search" id="buscar-ejercicio" placeholder="Buscar ejercicio..." aria-label="Buscar ejercicio" />
+          </div>
+          <button type="button" id="btn-toggle-nuevo-ejercicio" class="btn btn-crear-ej" aria-expanded="false">+ Crear</button>
+        </div>
+
+        <div id="filtros-grupo-ejercicios" class="muscle-filters hidden" role="group" aria-label="Filtrar por grupo muscular"></div>
+
+        <div id="card-nuevo-ejercicio" class="card hidden">
+          <div class="card-nuevo-ej-header">
+            <h3>Nuevo Ejercicio</h3>
+            <button type="button" id="btn-cerrar-nuevo-ejercicio" class="btn-icon-remove" aria-label="Cerrar formulario">✕</button>
+          </div>
+          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
+          <select id="ej-grupo">
+            <option value="Pecho">Pecho</option>
+            <option value="Espalda">Espalda</option>
+            <option value="Pierna">Pierna / Glúteo</option>
+            <option value="Hombro">Hombro</option>
+            <option value="Brazo">Brazo</option>
+          </select>
+          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
+        </div>
+
+        <div id="lista-ejercicios" class="ejercicios-lista"></div>
+
         <div id="card-importar-json" class="card">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
             <div>
@@ -272,19 +302,6 @@
             🗑️ Eliminar todos los ejercicios y rutinas
           </button>
         </div>
-        <div id="card-nuevo-ejercicio" class="card">
-          <h3>Nuevo Ejercicio</h3>
-          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
-          <select id="ej-grupo">
-            <option value="Pecho">Pecho</option>
-            <option value="Espalda">Espalda</option>
-            <option value="Pierna">Pierna / Glúteo</option>
-            <option value="Hombro">Hombro</option>
-            <option value="Brazo">Brazo</option>
-          </select>
-          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
-        </div>
-        <div id="lista-ejercicios"></div>
       </section>
 
       <!-- SECCIÓN 4: PERFIL, CUENTA Y COMPARTIR -->
