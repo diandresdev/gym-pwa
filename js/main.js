@@ -26,7 +26,13 @@ async function mostrarPantallaPrincipal() {
 
 function configurarNavegacion() {
   const botonesNav = document.querySelectorAll('.nav-item');
-  const secciones = ['entrenar', 'rutinas', 'ejercicios', 'progreso'];
+  const secciones = ['entrenar', 'historial', 'ejercicios', 'perfil'];
+  const titulos = {
+    entrenar: 'Entreno',
+    historial: 'Historial',
+    ejercicios: 'Ejercicios',
+    perfil: 'Perfil'
+  };
 
   botonesNav.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -36,10 +42,15 @@ function configurarNavegacion() {
       const destino = btn.dataset.sec;
       secciones.forEach(sec => {
         const el = document.getElementById(`sec-${sec}`);
-        el.classList.toggle('hidden', sec !== destino);
+        if (el) el.classList.toggle('hidden', sec !== destino);
       });
 
-      if (destino === 'progreso') {
+      const headerTitulo = document.getElementById('header-titulo');
+      if (headerTitulo && titulos[destino]) {
+        headerTitulo.textContent = titulos[destino];
+      }
+
+      if (destino === 'historial') {
         actualizarGrafico();
       }
     });

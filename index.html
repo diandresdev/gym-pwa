@@ -70,20 +70,24 @@
 
     <!-- VISTA PRINCIPAL DE LA APP -->
     <div id="app-view" class="hidden">
-      <div class="top-bar">
-        <div>
-          <h2 id="saludo-usuario">Hola</h2>
-          <select id="selector-perfil" style="margin: 4px 0 0; padding: 6px 10px; font-size: 0.8rem;">
-            <option value="propio">Mi cuenta</option>
-          </select>
+      <header class="top-bar">
+        <div class="top-bar-brand">
+          <div class="top-bar-logo" aria-hidden="true">
+            <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+            </svg>
+          </div>
+          <div>
+            <h2 id="header-titulo">Entreno</h2>
+            <p class="muted top-bar-sub">GymTrack</p>
+          </div>
         </div>
-        <div style="display: flex; gap: 8px;">
+        <div class="top-bar-actions">
           <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
-          <button type="button" id="btn-salir" class="icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión">✕</button>
         </div>
-      </div>
+      </header>
 
-      <!-- SECCIÓN 1: ENTRENAR HOY -->
+      <!-- SECCIÓN 1: ENTRENO Y RUTINAS -->
       <section id="sec-entrenar">
         <!-- Cabecera fija visible durante el entrenamiento -->
         <div id="cabecera-entreno-fija" class="entreno-sticky-header hidden">
@@ -144,77 +148,40 @@
         <button type="button" id="btn-cancelar-entreno-abajo" class="btn btn-danger hidden" style="margin-top: 10px;">
           ✕ Salir sin guardar entrenamiento
         </button>
-      </section>
 
-      <!-- SECCIÓN 2: RUTINAS Y DÍAS -->
-      <section id="sec-rutinas" class="hidden">
-        <div class="card">
-          <h3>Crear Día de Rutina</h3>
-          <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
-          <select id="rutina-dia">
-            <option value="1">Lunes</option>
-            <option value="2">Martes</option>
-            <option value="3">Miércoles</option>
-            <option value="4">Jueves</option>
-            <option value="5">Viernes</option>
-            <option value="6">Sábado</option>
-            <option value="7">Domingo</option>
-          </select>
-          <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
-        </div>
-
-        <div class="card">
-          <h3>Asignar Ejercicio a Día</h3>
-          <select id="asig-rutina"></select>
-          <select id="asig-ejercicio"></select>
-          <label class="muted" for="asig-series">Series objetivo</label>
-          <input type="number" id="asig-series" value="3" min="1" max="10" />
-          <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
-        </div>
-
-        <div id="lista-rutinas"></div>
-      </section>
-
-      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + IMPORTAR JSON -->
-      <section id="sec-ejercicios" class="hidden">
-        <div id="card-importar-json" class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
-            <div>
-              <h3>Gestión de Datos (JSON)</h3>
-              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga o reinicia tus rutinas rápidamente</p>
-            </div>
+        <!-- RUTINAS Y DÍAS (integrado dentro de Entreno) -->
+        <div id="sec-rutinas" class="rutinas-en-entreno">
+          <h3 class="bloque-titulo">Mis Rutinas</h3>
+          <div class="card">
+            <h3>Crear Día de Rutina</h3>
+            <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
+            <select id="rutina-dia">
+              <option value="1">Lunes</option>
+              <option value="2">Martes</option>
+              <option value="3">Miércoles</option>
+              <option value="4">Jueves</option>
+              <option value="5">Viernes</option>
+              <option value="6">Sábado</option>
+              <option value="7">Domingo</option>
+            </select>
+            <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
-            <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.85rem;">
-              📂 Subir .JSON
-              <input type="file" id="jsonFileInput" accept=".json,application/json" style="display: none;" />
-            </label>
-            <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.85rem;">
-              ⚡ Pack Base
-            </button>
+
+          <div class="card">
+            <h3>Asignar Ejercicio a Día</h3>
+            <select id="asig-rutina"></select>
+            <select id="asig-ejercicio"></select>
+            <label class="muted" for="asig-series">Series objetivo</label>
+            <input type="number" id="asig-series" value="3" min="1" max="10" />
+            <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
           </div>
-          <!-- Botón para limpiar todo de golpe -->
-          <button type="button" id="btn-limpiar-todo" class="btn btn-danger" style="font-size: 0.85rem; width: 100%;">
-            🗑️ Eliminar todos los ejercicios y rutinas
-          </button>
+
+          <div id="lista-rutinas"></div>
         </div>
-        <div id="card-nuevo-ejercicio" class="card">
-          <h3>Nuevo Ejercicio</h3>
-          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
-          <select id="ej-grupo">
-            <option value="Pecho">Pecho</option>
-            <option value="Espalda">Espalda</option>
-            <option value="Pierna">Pierna / Glúteo</option>
-            <option value="Hombro">Hombro</option>
-            <option value="Brazo">Brazo</option>
-          </select>
-          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
-        </div>
-        <div id="lista-ejercicios"></div>
       </section>
 
-      <!-- SECCIÓN 4: PROGRESO, HISTORIAL SEMANA/MES, CSV Y COMPARTIR -->
-      <section id="sec-progreso" class="hidden">
+      <!-- SECCIÓN 2: HISTORIAL Y PROGRESO -->
+      <section id="sec-historial" class="hidden">
         <!-- HISTORIAL SEMANAL Y MENSUAL -->
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -257,6 +224,61 @@
           <p class="muted" style="margin-bottom: 10px;">Descarga todas tus series registradas en un archivo CSV.</p>
           <button type="button" id="btn-descargar-csv" class="btn btn-outline">📥 Descargar CSV</button>
         </div>
+      </section>
+
+      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + IMPORTAR JSON -->
+      <section id="sec-ejercicios" class="hidden">
+        <div id="card-importar-json" class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <h3>Gestión de Datos (JSON)</h3>
+              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga o reinicia tus rutinas rápidamente</p>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
+            <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.85rem;">
+              📂 Subir .JSON
+              <input type="file" id="jsonFileInput" accept=".json,application/json" style="display: none;" />
+            </label>
+            <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.85rem;">
+              ⚡ Pack Base
+            </button>
+          </div>
+          <!-- Botón para limpiar todo de golpe -->
+          <button type="button" id="btn-limpiar-todo" class="btn btn-danger" style="font-size: 0.85rem; width: 100%;">
+            🗑️ Eliminar todos los ejercicios y rutinas
+          </button>
+        </div>
+        <div id="card-nuevo-ejercicio" class="card">
+          <h3>Nuevo Ejercicio</h3>
+          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
+          <select id="ej-grupo">
+            <option value="Pecho">Pecho</option>
+            <option value="Espalda">Espalda</option>
+            <option value="Pierna">Pierna / Glúteo</option>
+            <option value="Hombro">Hombro</option>
+            <option value="Brazo">Brazo</option>
+          </select>
+          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
+        </div>
+        <div id="lista-ejercicios"></div>
+      </section>
+
+      <!-- SECCIÓN 4: PERFIL, CUENTA Y COMPARTIR -->
+      <section id="sec-perfil" class="hidden">
+        <div class="card">
+          <div class="perfil-cuenta-row">
+            <div>
+              <h3 id="saludo-usuario">Hola</h3>
+              <p class="muted">Cuenta activa y perfiles compartidos</p>
+            </div>
+            <button type="button" id="btn-salir" class="btn btn-danger btn-sm">Cerrar sesión</button>
+          </div>
+          <label class="muted" for="selector-perfil">Perfil visible</label>
+          <select id="selector-perfil">
+            <option value="propio">Mi cuenta</option>
+          </select>
+        </div>
 
         <div class="card">
           <h3>Modo Compartido</h3>
@@ -281,20 +303,28 @@
   <!-- BARRA DE NAVEGACIÓN INFERIOR CON ÍCONOS -->
   <nav id="nav-inferior" class="bottom-nav hidden">
     <button type="button" class="nav-item active" data-sec="entrenar">
-      <span class="nav-icon">⚡</span>
-      <span>Entrenar</span>
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+      </span>
+      <span>Entreno</span>
     </button>
-    <button type="button" class="nav-item" data-sec="rutinas">
-      <span class="nav-icon">📅</span>
-      <span>Rutinas</span>
+    <button type="button" class="nav-item" data-sec="historial">
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+      </span>
+      <span>Historial</span>
     </button>
     <button type="button" class="nav-item" data-sec="ejercicios">
-      <span class="nav-icon">🏋️</span>
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm0 5.25h.007v.008H3.75V12zm0 5.25h.007v.008H3.75v-.008z"/></svg>
+      </span>
       <span>Ejercicios</span>
     </button>
-    <button type="button" class="nav-item" data-sec="progreso">
-      <span class="nav-icon">📈</span>
-      <span>Progreso</span>
+    <button type="button" class="nav-item" data-sec="perfil">
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+      </span>
+      <span>Perfil</span>
     </button>
   </nav>
 
