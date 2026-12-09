@@ -185,6 +185,9 @@ export async function verificarEntrenoPendiente() {
     if (!respaldo.inicioMs) {
       respaldo.inicioMs = Date.now();
     }
+    if (!respaldo.sesionId) {
+      respaldo.sesionId = `ses_${respaldo.inicioMs}_${Math.random().toString(36).slice(2, 8)}`;
+    }
     estadoEntrenoVivo = respaldo;
     sesionMinimizada = false;
     const tituloFijo = document.getElementById('titulo-rutina-activa');
@@ -248,9 +251,11 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
     document.getElementById('titulo-entreno-hoy').textContent = datos.rutina.nombre;
     document.getElementById('subtitulo-entreno-hoy').textContent = 'Marca cada serie con (✓) para activar el descanso';
 
+    const ahoraMs = Date.now();
     estadoEntrenoVivo = {
+      sesionId: `ses_${ahoraMs}_${Math.random().toString(36).slice(2, 8)}`,
       rutinaNombre: datos.rutina.nombre,
-      inicioMs: Date.now(),
+      inicioMs: ahoraMs,
       ejercicios: datos.ejercicios.map(ej => {
         const totalSeries = Number(ej.series_objetivo) || 3;
         const seriesArr = [];
@@ -513,7 +518,18 @@ async function finalizarYGuardarEntreno() {
   }
 
   try {
-    const res = await peticionAPI('entreno.php', 'POST', { series: seriesParaEnviar });
+    const duracionSec = estadoEntrenoVivo.inicioMs
+      ? Math.max(0, Math.round((Date.now() - estadoEntrenoVivo.inicioMs) / 1000))
+      : null;
+    const sesionId = estadoEntrenoVivo.sesionId
+      || `ses_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const res = await peticionAPI('entreno.php', 'POST', {
+      sesion_id: sesionId,
+      rutina_nombre: estadoEntrenoVivo.rutinaNombre || 'Entrenamiento',
+      duracion_sec: duracionSec,
+      series: seriesParaEnviar
+    });
     Storage.limpiarEntrenoTemporal(AppState.usuario.id);
     estadoEntrenoVivo = null;
     sesionMinimizada = false;

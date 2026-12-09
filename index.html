@@ -242,47 +242,73 @@
 
       <!-- SECCIÓN 2: HISTORIAL Y PROGRESO -->
       <section id="sec-historial" class="hidden">
-        <!-- HISTORIAL SEMANAL Y MENSUAL -->
-        <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3>Resumen de Actividad</h3>
+        <div class="tabs historial-subtabs" role="tablist" aria-label="Vistas de historial">
+          <button type="button" id="subtab-hist-btn" class="tab-btn active" data-subtab-hist="lista" role="tab" aria-selected="true">Historial</button>
+          <button type="button" id="subtab-prog-btn" class="tab-btn" data-subtab-hist="graficas" role="tab" aria-selected="false">Progreso y Gráficas</button>
+        </div>
+
+        <div id="panel-historial-lista">
+          <!-- HISTORIAL SEMANAL Y MENSUAL -->
+          <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <h3>Resumen de Actividad</h3>
+            </div>
+
+            <div class="tabs" style="margin-bottom: 14px;">
+              <button type="button" class="tab-btn active" data-rango-hist="semana">Esta Semana</button>
+              <button type="button" class="tab-btn" data-rango-hist="mes">Este Mes</button>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="muted" style="font-size: 0.72rem;">Días Activos</span>
+                <strong id="stat-dias">0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="muted" style="font-size: 0.72rem;">Series Totales</span>
+                <strong id="stat-series">0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="muted" style="font-size: 0.72rem;">Volumen (kg)</span>
+                <strong id="stat-volumen">0</strong>
+              </div>
+            </div>
+
+            <div id="contenedor-historial-fechas">
+              <p class="muted">Cargando tu historial...</p>
+            </div>
           </div>
 
-          <div class="tabs" style="margin-bottom: 14px;">
-            <button type="button" class="tab-btn active" data-rango-hist="semana">Esta Semana</button>
-            <button type="button" class="tab-btn" data-rango-hist="mes">Este Mes</button>
-          </div>
-
-          <div class="stats-grid">
-            <div class="stat-box">
-              <span class="muted" style="font-size: 0.72rem;">Días Activos</span>
-              <strong id="stat-dias">0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="muted" style="font-size: 0.72rem;">Series Totales</span>
-              <strong id="stat-series">0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="muted" style="font-size: 0.72rem;">Volumen (kg)</span>
-              <strong id="stat-volumen">0</strong>
-            </div>
-          </div>
-
-          <div id="contenedor-historial-fechas">
-            <p class="muted">Cargando tu historial...</p>
+          <div class="card">
+            <h3>Exportar Historial</h3>
+            <p class="muted" style="margin-bottom: 10px;">Descarga todas tus series registradas en un archivo CSV.</p>
+            <button type="button" id="btn-descargar-csv" class="btn btn-outline">📥 Descargar CSV</button>
           </div>
         </div>
 
-        <div class="card">
-          <h3>Progreso Mensual de Cargas</h3>
-          <select id="filtro-ejercicio-grafico"></select>
-          <canvas id="grafico-pesos" height="210"></canvas>
-        </div>
+        <div id="panel-historial-graficas" class="hidden">
+          <div class="card">
+            <h3>Seleccionar Ejercicio</h3>
+            <select id="filtro-ejercicio-grafico"></select>
+            <div class="metric-tabs" role="group" aria-label="Métrica del gráfico">
+              <button type="button" class="metric-btn active" data-metrica-grafico="peso_maximo" aria-pressed="true">Peso Máx</button>
+              <button type="button" class="metric-btn" data-metrica-grafico="volumen" aria-pressed="false">Volumen</button>
+              <button type="button" class="metric-btn" data-metrica-grafico="e1rm" aria-pressed="false">1RM Est.</button>
+            </div>
+          </div>
 
-        <div class="card">
-          <h3>Exportar Historial</h3>
-          <p class="muted" style="margin-bottom: 10px;">Descarga todas tus series registradas en un archivo CSV.</p>
-          <button type="button" id="btn-descargar-csv" class="btn btn-outline">📥 Descargar CSV</button>
+          <div class="card">
+            <div class="chart-card-header">
+              <h3 id="titulo-grafico-progreso">Evolución</h3>
+              <span id="badge-pr-grafico" class="badge badge-pr">PR: --</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="grafico-pesos" height="210"></canvas>
+              <div id="grafico-estado-vacio" class="chart-empty hidden">
+                <p class="muted">Aún no hay series registradas para este ejercicio.</p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

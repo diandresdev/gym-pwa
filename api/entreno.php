@@ -77,13 +77,31 @@ if ($metodo === 'POST') {
         responderJSON(["error" => "No hay series completadas para guardar"], 400);
     }
 
+    $recortar = static function (string $txt, int $max): string {
+        return function_exists('mb_substr') ? mb_substr($txt, 0, $max, 'UTF-8') : substr($txt, 0, $max);
+    };
+
+    $sesionId = trim((string)($input['sesion_id'] ?? ''));
+    $sesionId = $sesionId !== '' ? $recortar($sesionId, 80) : ('ses_' . bin2hex(random_bytes(8)));
+
+    $rutinaTxt = trim((string)($input['rutina_nombre'] ?? ''));
+    $rutinaNombre = $rutinaTxt !== '' ? $recortar($rutinaTxt, 120) : null;
+
+    $duracionSec = null;
+    if (isset($input['duracion_sec']) && is_numeric($input['duracion_sec'])) {
+        $duracionSec = max(0, (int)$input['duracion_sec']);
+    }
+
     try {
         $pdo->beginTransaction();
 
         // Usar fecha actual de Perú (UTC-5) para evitar desfase con servidor UTC
         $stmtInsert = $pdo->prepare("
-            INSERT INTO historial_series (usuario_id, ejercicio_id, fecha, numero_serie, peso, repeticiones, rir)
-            VALUES (?, ?, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date, ?, ?, ?, ?)
+            INSERT INTO historial_series (
+                usuario_id, ejercicio_id, fecha, numero_serie, peso, repeticiones, rir,
+                sesion_id, rutina_nombre, duracion_sec
+            )
+            VALUES (?, ?, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date, ?, ?, ?, ?, ?, ?, ?)
         ");
 
         $guardadas = 0;
@@ -101,7 +119,10 @@ if ($metodo === 'POST') {
                     $numSerie,
                     $peso,
                     $reps,
-                    $rir
+                    $rir,
+                    $sesionId,
+                    $rutinaNombre,
+                    $duracionSec
                 ]);
                 $guardadas++;
             }
