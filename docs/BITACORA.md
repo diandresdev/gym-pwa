@@ -23,3 +23,51 @@ con el formato de la plantilla. No borres entradas previas.
 - **Qué hice y por qué:** Se ampliaron las áreas táctiles de los inputs numéricos y del botón `✓` en `.serie-row`, ocultando los spinners y fijando `1rem` para evitar auto-zoom en iOS. Se usaron variables de tema en `.serie-item` para compatibilidad en modo claro/oscuro, se agrandó la barra de progreso y botones principales de `#sec-entrenar`, y se añadió `padding-bottom` y `tabular-nums` en `.timer-banner` para que el cronómetro no tape los botones finales.
 - **Cómo probarlo:** Abrir la app en viewport móvil (~360px–390px) tanto en tema oscuro como claro, iniciar una rutina en Entrenar, editar peso/reps/RIR, marcar series con `✓` para activar el cronómetro y hacer scroll hasta el botón de guardar.
 - **Pendiente / dudas:** Ninguna; queda pendiente probarlo visualmente en el navegador/celular del usuario.
+
+
+### 2026-12-08 - Corrección de zona horaria a America/Lima en entrenos e historial
+- **Pedido:** Evitar que los entrenamientos nocturnos en Perú (UTC-5) se guarden con la fecha del día siguiente por usar `CURRENT_DATE` (UTC) en PostgreSQL, sin cambiar el esquema ni datos existentes.
+- **Archivos modificados:** `api/entreno.php`, `api/progreso.php`, `js/modules/progreso.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se reemplazó `CURRENT_DATE` por `(CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date` al guardar series en `api/entreno.php` (junto con `date_default_timezone_set('America/Lima')`) y al filtrar el rango semanal/mensual en `api/progreso.php`. También se corrigió `exportarHistorialCSV()` en `js/modules/progreso.js` para usar la fecha local del navegador en vez de `toISOString()` (UTC).
+- **Cómo probarlo:** Guardar una serie después de las 19:00 hora de Perú (cuando UTC ya es el día siguiente) y verificar en Progreso que aparece bajo la fecha local correcta y que el CSV descargado lleva la fecha local.
+- **Pendiente / dudas:** Ninguna; `php -l` pasó sin errores y queda pendiente probar contra la BD después de las 19:00 UTC-5.
+
+
+### 2026-12-08 - Cronómetro por timestamp y verificación al volver en timer.js
+- **Pedido:** Corregir el cronómetro de descanso en `js/modules/timer.js` para que al pausarse `setInterval` en segundo plano o al bloquear el celular, calcule contra la hora de fin (`tiempoFinMs`) y al volver a la app detecte si ya terminó y dispare la alarma, sin cambiar el diseño ni otros módulos.
+- **Archivos modificados:** `js/modules/timer.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se centralizó el cálculo contra `tiempoFinMs` en `actualizarCronometro()`, ejecutándola tanto en `setInterval` como al volver mediante `visibilitychange`, `focus` y `pageshow`. `detenerCronometro()` ahora reinicia `tiempoFinMs = 0` antes de sonar la alarma para evitar duplicados, y se reutiliza un `AudioContext` desbloqueado al iniciar el descanso junto con soporte seguro de `ServiceWorkerRegistration.showNotification` / `Notification`.
+- **Cómo probarlo:** Iniciar una serie con `✓`, bloquear el celular o cambiar de app durante los 2 minutos de descanso y volver después de cumplirse el tiempo; la barra debe cerrarse al instante y disparar vibración/sonido/notificación.
+- **Pendiente / dudas:** Queda pendiente probarlo en un dispositivo móvil real (Android/iOS) bloqueando la pantalla.
+
+
+### 2026-12-08 - Tema claro/oscuro en historial de progreso
+- **Pedido:** Eliminar los colores fijos (`#ffffff` y `rgba(255, 255, 255, ...)`) en `cargarHistorialResumen()` de `js/modules/progreso.js` usando variables de tema con clases en `css/components.css` para que sea legible en tema claro.
+- **Archivos modificados:** `css/components.css`, `js/modules/progreso.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se crearon clases dedicadas (`.historial-vacio`, `.historial-grupo`, `.historial-header`, `.historial-titulo`, `.historial-badge`, `.historial-badge-grupo`, `.historial-meta`, `.historial-sub`, `.historial-error`) usando `var(--text)`, `var(--surface)`, `var(--surface-alt)`, `var(--border)` y `var(--text-muted)`, y se reemplazaron los estilos inline de `cargarHistorialResumen()`.
+- **Cómo probarlo:** Entrar a la pestaña Progreso con entrenamientos registrados (y también sin registros) y alternar entre tema oscuro y tema claro con el botón `◐` para comprobar la legibilidad.
+- **Pendiente / dudas:** Ninguna; `node --check` pasó sin errores y queda pendiente la revisión visual en navegador.
+
+
+### 2026-12-08 - Sanitización XSS con escaparHTML centralizado
+- **Pedido:** Centralizar `escaparHTML()` sin duplicarla y aplicarla en todas las inserciones dinámicas con `innerHTML` en `rutinas.js`, `entreno.js`, `progreso.js` y `compartir.js` (además de `ejercicios.js`), sin cambiar lógica ni diseño.
+- **Archivos modificados:** `js/core/utils.js` (nuevo), `js/modules/ejercicios.js`, `js/modules/rutinas.js`, `js/modules/entreno.js`, `js/modules/progreso.js`, `js/modules/compartir.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se extrajo `escaparHTML()` de `ejercicios.js` a `js/core/utils.js` para reutilizarla en todos los módulos y se escaparon nombres, correos, grupos musculares, textos anteriores, mensajes de respuesta e IDs/valores inyectados en atributos HTML dentro de `innerHTML`.
+- **Cómo probarlo:** Crear un ejercicio, rutina o usuario con caracteres como `<img src=x onerror=alert(1)>` o `<b>Test</b>` y verificar que se renderiza como texto literal en Catálogo, Rutinas, Entrenar, Progreso y Modo Compartido sin ejecutar HTML/JS.
+- **Pendiente / dudas:** Ninguna; `node --check` y la prueba unitaria de `escaparHTML` pasaron correctamente. Queda pendiente la prueba visual en navegador si deseas verificar con un perfil compartido.
+
+
+### 2026-12-08 - Micro-interacciones móviles en la sección Entrenar
+- **Pedido:** Hacer la sección Entrenar más interactiva en el celular (animación al marcar `✓`, vibración corta, transición suave en barra de progreso y salto de foco automático entre campos), respetando `prefers-reduced-motion` y sin cambiar guardado ni backend.
+- **Archivos modificados:** `css/components.css`, `js/modules/entreno.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se reemplazó la reconstrucción completa de `#contenedor-series-vivo` al pulsar `✓` por el cambio directo de clases de la fila y `actualizarBarraProgreso()`, permitiendo animar el botón con `@keyframes checkPop` y deslizar suavemente `.progress-bar-fill`. Se añadió vibración corta (`navigator.vibrate(40)`) al completar, salto de foco con `Enter` + `enterkeyhint` (`peso` → `repeticiones` → `rir` → `✓`), y `@media (prefers-reduced-motion: reduce)`.
+- **Cómo probarlo:** Iniciar un entrenamiento en móvil o DevTools, escribir en peso/reps/RIR pulsando Siguiente/Enter para comprobar el salto de foco, y marcar varias series con `✓` verificando la animación, vibración y avance suave de la barra (y comprobar con `prefers-reduced-motion` activado que las animaciones se desactivan).
+- **Pendiente / dudas:** Ninguna; `node --check` pasó sin errores y queda pendiente probar la vibración y teclado virtual en un celular real.
+
+
+### 2026-12-08 - Estilo móvil, contraste y estados claros en Rutinas
+- **Pedido:** Aplicar el mismo estilo móvil de Entrenar a la sección Rutinas (área táctil mínima de 44px, buen contraste en tema claro/oscuro y estados claros de carga y vacío).
+- **Archivos modificados:** `css/components.css`, `js/modules/rutinas.js`, `docs/BITACORA.md`
+- **Qué hice y por qué:** Se ampliaron a `>= 44px` los botones `.btn-icon-remove` y `.btn-borrar-text`, y a `46px–48px` con `1rem` los inputs, selects y botones principales dentro de `#sec-rutinas`. Se reemplazaron bordes/fondos fijos por `var(--border)` y `var(--surface-alt)` mejorando contraste en tema claro, y en `cargarRutinas()` se añadieron estados `"Cargando rutinas…"`, `"Aún no tienes rutinas"` y captura de errores con `try/catch`.
+- **Cómo probarlo:** Abrir la pestaña Rutinas en vista móvil en tema oscuro y tema claro, probar crear/asignar/quitar/eliminar y comprobar el estado vacío en una cuenta sin rutinas y durante la carga.
+- **Pendiente / dudas:** Ninguna; `node --check` pasó sin errores y queda pendiente revisar Ejercicios o Progreso si el usuario decide continuar con ellas.

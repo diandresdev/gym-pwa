@@ -264,6 +264,11 @@ input:focus, select:focus {
   border-radius: 12px;
 }
 
+.serie-row button[data-check-ej]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .serie-item {
   margin-top: 10px;
   padding: 12px;
@@ -282,11 +287,18 @@ input:focus, select:focus {
   opacity: 0.72;
 }
 
+@keyframes checkPop {
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
 .btn-check-done {
   background: #30d158 !important;
   color: #ffffff !important;
   border-color: transparent !important;
   box-shadow: 0 4px 12px rgba(48, 209, 88, 0.25);
+  animation: checkPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Barra de progreso */
@@ -303,7 +315,20 @@ input:focus, select:focus {
   height: 100%;
   background: #30d158;
   border-radius: 999px;
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 8px rgba(48, 209, 88, 0.35);
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-check-done {
+    animation: none !important;
+  }
+
+  .btn,
+  .serie-item,
+  .progress-bar-fill {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Cronómetro flotante */
@@ -453,4 +478,149 @@ input:focus, select:focus {
   font-size: 1.2rem;
   color: var(--text);
   margin-top: 2px;
+}
+
+/* Historial de actividad (compatible con tema claro y oscuro) */
+.historial-vacio {
+  text-align: center;
+  padding: 24px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  margin-bottom: 0;
+}
+
+.historial-vacio p {
+  margin: 0;
+}
+
+.historial-grupo {
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+}
+
+.historial-header {
+  padding: 14px 20px;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.historial-titulo {
+  color: var(--text);
+  font-size: 0.95rem;
+  display: block;
+}
+
+.historial-badge {
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  font-size: 0.65rem;
+}
+
+.historial-grupo-wrap {
+  margin-top: 4px;
+}
+
+.historial-badge-grupo {
+  font-size: 0.62rem;
+  padding: 2px 6px;
+}
+
+.historial-meta {
+  text-align: right;
+}
+
+.historial-sub {
+  font-size: 0.78rem;
+}
+
+.historial-error {
+  color: #ff453a;
+}
+
+/* Sección Rutinas en móvil (área táctil y contraste en tema claro/oscuro) */
+#sec-rutinas .card,
+#sec-rutinas .list-group {
+  border: 1px solid var(--border);
+}
+
+#sec-rutinas .list-header {
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+
+#sec-rutinas input,
+#sec-rutinas select {
+  min-height: 46px;
+  font-size: 1rem;
+  border-color: var(--border);
+}
+
+#sec-rutinas input:focus,
+#sec-rutinas select:focus {
+  border-color: var(--accent);
+}
+
+#btn-crear-rutina,
+#btn-asignar-ejercicio {
+  min-height: 48px;
+  font-size: 1rem;
+}
+
+#sec-rutinas .btn-icon-remove {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
+#sec-rutinas .btn-borrar-text {
+  min-height: 44px;
+  padding: 10px 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-theme="light"] #sec-rutinas .btn-borrar-text {
+  background: rgba(215, 0, 21, 0.1);
+  color: #c90016;
+}
+
+[data-theme="light"] #sec-rutinas .btn-icon-remove {
+  color: #525257;
+}
+
+.rutinas-estado {
+  text-align: center;
+  padding: 24px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.rutinas-estado p {
+  margin: 0;
+}
+
+.rutinas-error {
+  color: #ff453a;
+}
+
+[data-theme="light"] .rutinas-error {
+  color: #c90016;
+}
+
+@media (max-width: 480px) {
+  #sec-rutinas .card {
+    padding: 16px 14px;
+  }
+
+  #sec-rutinas .list-header,
+  #sec-rutinas .list-item {
+    padding: 14px 16px;
+  }
 }

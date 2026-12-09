@@ -1,6 +1,7 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { Storage } from '../core/storage.js';
+import { escaparHTML } from '../core/utils.js';
 import { iniciarCronometro, detenerCronometro, activarPantallaEncendida, liberarPantallaEncendida } from './timer.js';
 
 let estadoEntrenoVivo = null;
@@ -176,8 +177,8 @@ function renderizarSeriesEnVivo() {
   contenedor.innerHTML = estadoEntrenoVivo.ejercicios.map((ej, ejIdx) => `
     <div class="card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <h3>${ej.nombre}</h3>
-        <span class="badge">${ej.grupo_muscular}</span>
+        <h3>${escaparHTML(ej.nombre)}</h3>
+        <span class="badge">${escaparHTML(ej.grupo_muscular)}</span>
       </div>
 
       <div class="serie-row muted" style="font-size: 0.74rem; font-weight: 600; text-align: center;">
@@ -191,15 +192,15 @@ function renderizarSeriesEnVivo() {
       ${ej.series.map((s, sIdx) => `
         <div class="serie-item ${s.completada ? 'serie-completada' : ''}">
           <p class="muted" style="font-size: 0.74rem; margin-bottom: 4px;">
-            Anterior: <strong>${s.texto_anterior}</strong>
+            Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
           </p>
           <div class="serie-row">
-            <strong style="text-align: center;">#${s.numero_serie}</strong>
-            <input type="number" step="0.5" placeholder="kg" value="${s.peso}" 
+            <strong style="text-align: center;">#${escaparHTML(s.numero_serie)}</strong>
+            <input type="number" step="0.5" enterkeyhint="next" placeholder="kg" value="${escaparHTML(s.peso)}" 
               data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="peso" ${soloLectura ? 'disabled' : ''} />
-            <input type="number" placeholder="reps" value="${s.repeticiones}" 
+            <input type="number" enterkeyhint="next" placeholder="reps" value="${escaparHTML(s.repeticiones)}" 
               data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="repeticiones" ${soloLectura ? 'disabled' : ''} />
-            <input type="number" min="0" max="5" placeholder="RIR" value="${s.rir}" 
+            <input type="number" min="0" max="5" enterkeyhint="done" placeholder="RIR" value="${escaparHTML(s.rir)}" 
               data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="rir" ${soloLectura ? 'disabled' : ''} />
             <button type="button" class="btn ${s.completada ? 'btn-check-done' : 'btn-outline'}" 
               style="padding: 10px 0;" data-check-ej="${ejIdx}" data-check-serie="${sIdx}" ${soloLectura ? 'disabled' : ''}>
@@ -213,11 +214,30 @@ function renderizarSeriesEnVivo() {
 
   btnGuardar.classList.toggle('hidden', soloLectura);
 
+  const siguienteCampo = { peso: 'repeticiones', repeticiones: 'rir' };
+
   contenedor.querySelectorAll('input[data-campo]').forEach(input => {
     input.addEventListener('input', () => {
       const { ej, serie, campo } = input.dataset;
       estadoEntrenoVivo.ejercicios[ej].series[serie][campo] = input.value;
       guardarRespaldoLocal();
+    });
+
+    // Al pulsar Enter/Siguiente en el teclado móvil, avanza al siguiente campo o al check
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+
+      const fila = input.closest('.serie-row');
+      if (!fila) return;
+
+      const campoDestino = siguienteCampo[input.dataset.campo];
+      if (campoDestino) {
+        fila.querySelector(`input[data-campo="${campoDestino}"]`)?.focus();
+      } else {
+        input.blur();
+        fila.querySelector('button[data-check-ej]')?.focus();
+      }
     });
   });
 
@@ -229,9 +249,18 @@ function renderizarSeriesEnVivo() {
 
       serieObj.completada = !serieObj.completada;
       guardarRespaldoLocal();
-      renderizarSeriesEnVivo();
+
+      // Actualizar solo la fila y la barra evita re-renderizar todo y conserva la animación
+      const serieItem = btn.closest('.serie-item');
+      if (serieItem) serieItem.classList.toggle('serie-completada', serieObj.completada);
+      btn.classList.toggle('btn-check-done', serieObj.completada);
+      btn.classList.toggle('btn-outline', !serieObj.completada);
+      actualizarBarraProgreso();
 
       if (serieObj.completada) {
+        if ('vibrate' in navigator) {
+          navigator.vibrate(40);
+        }
         const segs = estadoEntrenoVivo.ejercicios[ejIdx].descanso_segundos || 120;
         iniciarCronometro(segs);
       }
@@ -274,7 +303,7 @@ async function finalizarYGuardarEntreno() {
     document.getElementById('contenedor-series-vivo').innerHTML = `
       <div class="card">
         <h3>🎉 ¡Entrenamiento Completado!</h3>
-        <p class="muted" style="margin-top: 6px;">${res.mensaje}</p>
+        <p class="muted" style="margin-top: 6px;">${escaparHTML(res.mensaje)}</p>
       </div>
     `;
     document.getElementById('btn-guardar-sesion').classList.add('hidden');
