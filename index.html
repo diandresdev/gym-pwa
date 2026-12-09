@@ -3,18 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b0d10" />
+  <meta name="theme-color" content="#0f1115" />
   <title>Gym Track PWA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="manifest" href="manifest.json" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 </head>
 <body>
-  <div class="container" style="padding-bottom: 95px;">
+  <div class="container">
     <!-- VISTA DE ACCESO -->
-    <div id="auth-view" class="card" style="margin-top: 36px;">
-      <h1 style="margin-bottom: 4px;">Gym Track</h1>
-      <p class="muted" style="margin-bottom: 18px;">Entrenamiento minimalista</p>
+    <div id="auth-view" style="margin-top: 24px;">
+      <div class="auth-brand">
+        <div class="auth-logo-box" aria-hidden="true">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+          </svg>
+        </div>
+        <h1 style="margin-bottom: 4px;">GymTrack</h1>
+        <p class="muted">Entrenamiento minimalista</p>
+      </div>
+
+      <div class="card">
 
       <div class="tabs">
         <button type="button" class="tab-btn active" data-tab="login">Entrar</button>
@@ -53,6 +65,7 @@
         <input type="password" id="rec-pass" required autocomplete="new-password" placeholder="Nueva contraseña" />
         <button type="submit" class="btn">Actualizar Contraseña</button>
       </form>
+      </div>
     </div>
 
     <!-- VISTA PRINCIPAL DE LA APP -->
@@ -72,21 +85,42 @@
 
       <!-- SECCIÓN 1: ENTRENAR HOY -->
       <section id="sec-entrenar">
-        <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-            <div>
-              <span class="badge" id="badge-estado-entreno">Listo para entrenar</span>
-              <h3 id="titulo-entreno-hoy" style="margin-top: 8px; font-size: 1.3rem;">Entrenamiento de Hoy</h3>
-              <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Selecciona el día o inicia tu rutina programada</p>
+        <!-- Cabecera fija visible durante el entrenamiento -->
+        <div id="cabecera-entreno-fija" class="entreno-sticky-header hidden">
+          <div class="entreno-sticky-top">
+            <div class="entreno-sticky-meta">
+              <h3 id="titulo-rutina-activa">Entrenamiento</h3>
+              <span class="entreno-elapsed">⏱ <strong id="tiempo-transcurrido">00:00</strong></span>
             </div>
-            <button type="button" id="btn-cancelar-entreno" class="btn btn-danger btn-sm hidden">
-              ✕ Salir
-            </button>
+            <div class="entreno-sticky-actions">
+              <button type="button" id="btn-finalizar-cabecera" class="btn btn-sm">Finalizar</button>
+              <button type="button" id="btn-cancelar-entreno" class="btn btn-danger btn-sm hidden" title="Salir sin guardar" aria-label="Salir sin guardar">
+                ✕
+              </button>
+            </div>
           </div>
 
+          <!-- Barra de progreso en vivo -->
+          <div id="progreso-entreno-wrap" class="entreno-sticky-progreso">
+            <div class="entreno-progreso-texto">
+              <span class="muted">Progreso</span>
+              <strong id="texto-progreso-series">0 de 0 series (0%)</strong>
+            </div>
+            <div class="progress-bar-wrap">
+              <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarjeta de inicio (cuando no hay entrenamiento activo) -->
+        <div id="tarjeta-inicio-entreno" class="card">
+          <span class="badge" id="badge-estado-entreno">Listo para entrenar</span>
+          <h3 id="titulo-entreno-hoy" style="margin-top: 10px;">Entrenamiento de Hoy</h3>
+          <p id="subtitulo-entreno-hoy" class="muted" style="margin: 6px 0 14px;">Selecciona el día o inicia tu rutina programada</p>
+
           <!-- Selector rápido por si quieres entrenar la rutina de otro día -->
-          <div id="caja-selector-dia-entreno" style="margin-bottom: 10px;">
-            <label class="muted" for="select-dia-entreno" style="font-size: 0.8rem;">¿Qué día de rutina quieres entrenar hoy?</label>
+          <div id="caja-selector-dia-entreno" style="margin-bottom: 12px;">
+            <label class="muted" for="select-dia-entreno" style="font-size: 0.82rem;">¿Qué día de rutina quieres entrenar hoy?</label>
             <select id="select-dia-entreno" style="margin-bottom: 6px;">
               <option value="auto">Automático (Según el día de hoy)</option>
               <option value="1">Lunes</option>
@@ -99,23 +133,12 @@
             </select>
           </div>
 
-          <!-- Barra de progreso en vivo -->
-          <div id="progreso-entreno-wrap" class="hidden" style="margin-bottom: 8px;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
-              <span class="muted">Progreso de la sesión</span>
-              <strong id="texto-progreso-series">0/0 series</strong>
-            </div>
-            <div class="progress-bar-wrap">
-              <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
-            </div>
-          </div>
-
           <button type="button" id="btn-iniciar-entreno" class="btn">⚡ Empezar Entrenamiento</button>
         </div>
 
         <div id="contenedor-series-vivo"></div>
 
-        <button type="button" id="btn-guardar-sesion" class="btn hidden" style="margin-top: 12px;">
+        <button type="button" id="btn-guardar-sesion" class="btn hidden" style="margin-top: 14px;">
           ✓ Finalizar y Guardar Entrenamiento
         </button>
         <button type="button" id="btn-cancelar-entreno-abajo" class="btn btn-danger hidden" style="margin-top: 10px;">
@@ -246,10 +269,13 @@
     </div>
   </div>
 
-  <!-- CRONÓMETRO FLOTANTE DE 2 MINUTOS -->
+  <!-- CRONÓMETRO INFERIOR DE DESCANSO -->
   <div id="barra-cronometro" class="timer-banner hidden">
-    <span>⏱️ Descanso: <strong id="tiempo-restante">02:00</strong></span>
-    <button type="button" id="btn-saltar-timer" class="btn btn-outline btn-sm" style="color: inherit;">Saltar</button>
+    <div class="timer-info">
+      <span class="timer-label">⏱️ Descanso</span>
+      <strong id="tiempo-restante">02:00</strong>
+    </div>
+    <button type="button" id="btn-saltar-timer" class="btn btn-outline btn-sm">Saltar</button>
   </div>
 
   <!-- BARRA DE NAVEGACIÓN INFERIOR CON ÍCONOS -->
