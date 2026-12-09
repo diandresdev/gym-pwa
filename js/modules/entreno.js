@@ -2,10 +2,19 @@ import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { Storage } from '../core/storage.js';
 import { escaparHTML } from '../core/utils.js';
-import { iniciarCronometro, detenerCronometro, activarPantallaEncendida, liberarPantallaEncendida } from './timer.js';
+import {
+  iniciarCronometro,
+  detenerCronometro,
+  estaCronometroActivo,
+  expandirCronometro,
+  activarPantallaEncendida,
+  liberarPantallaEncendida
+} from './timer.js';
 
+const LIMITE_90_MIN_MS = 90 * 60 * 1000;
 let estadoEntrenoVivo = null;
 let intervaloTranscurrido = null;
+let sesionMinimizada = false;
 
 function esNumeroNoNegativo(valor) {
   const txt = String(valor ?? '').trim();
@@ -33,9 +42,17 @@ function formatearDuracion(ms) {
 }
 
 function actualizarTiempoTranscurrido() {
+  if (!estadoEntrenoVivo?.inicioMs) return;
+  const transcurridoMs = Date.now() - estadoEntrenoVivo.inicioMs;
+  const texto = formatearDuracion(transcurridoMs);
+
   const el = document.getElementById('tiempo-transcurrido');
-  if (!el || !estadoEntrenoVivo?.inicioMs) return;
-  el.textContent = formatearDuracion(Date.now() - estadoEntrenoVivo.inicioMs);
+  const minEl = document.getElementById('min-entreno-tiempo');
+  const aviso90 = document.getElementById('aviso-90min');
+
+  if (el) el.textContent = texto;
+  if (minEl) minEl.textContent = texto;
+  if (aviso90) aviso90.classList.toggle('hidden', transcurridoMs < LIMITE_90_MIN_MS);
 }
 
 function iniciarRelojEntreno() {
@@ -50,7 +67,12 @@ function detenerRelojEntreno() {
     intervaloTranscurrido = null;
   }
   const el = document.getElementById('tiempo-transcurrido');
+  const minEl = document.getElementById('min-entreno-tiempo');
+  const aviso90 = document.getElementById('aviso-90min');
+
   if (el) el.textContent = '00:00';
+  if (minEl) minEl.textContent = '00:00';
+  if (aviso90) aviso90.classList.add('hidden');
 }
 
 function obtenerDiaSemanaISO() {
@@ -71,21 +93,48 @@ function guardarRespaldoLocal() {
 function actualizarInterfazEstado(enCurso) {
   const tarjetaInicio = document.getElementById('tarjeta-inicio-entreno');
   const cabeceraFija = document.getElementById('cabecera-entreno-fija');
+  const barraMinimizada = document.getElementById('barra-entreno-minimizada');
+  const contenedorSeries = document.getElementById('contenedor-series-vivo');
+  const secRutinas = document.getElementById('sec-rutinas');
+  const btnAbrirDescanso = document.getElementById('btn-abrir-descanso');
   const btnFinalizarCabecera = document.getElementById('btn-finalizar-cabecera');
   const btnCancelar = document.getElementById('btn-cancelar-entreno');
+  const btnGuardar = document.getElementById('btn-guardar-sesion');
   const btnCancelarAbajo = document.getElementById('btn-cancelar-entreno-abajo');
   const badgeEstado = document.getElementById('badge-estado-entreno');
   const soloLectura = AppState.esModoLectura();
 
+  const expandido = enCurso && !sesionMinimizada;
+  const minimizado = enCurso && sesionMinimizada;
+
   if (tarjetaInicio) tarjetaInicio.classList.toggle('hidden', enCurso);
-  if (cabeceraFija) cabeceraFija.classList.toggle('hidden', !enCurso);
-  if (btnFinalizarCabecera) btnFinalizarCabecera.classList.toggle('hidden', !enCurso || soloLectura);
-  if (btnCancelar) btnCancelar.classList.toggle('hidden', !enCurso || soloLectura);
-  if (btnCancelarAbajo) btnCancelarAbajo.classList.toggle('hidden', !enCurso || soloLectura);
+  if (cabeceraFija) cabeceraFija.classList.toggle('hidden', !expandido);
+  if (barraMinimizada) barraMinimizada.classList.toggle('hidden', !minimizado);
+  if (contenedorSeries) contenedorSeries.classList.toggle('hidden', minimizado);
+  if (secRutinas) secRutinas.classList.toggle('hidden', expandido);
+
+  if (btnAbrirDescanso) btnAbrirDescanso.classList.toggle('hidden', !expandido || soloLectura);
+  if (btnFinalizarCabecera) btnFinalizarCabecera.classList.toggle('hidden', !expandido || soloLectura);
+  if (btnCancelar) btnCancelar.classList.toggle('hidden', !expandido || soloLectura);
+  if (btnGuardar) btnGuardar.classList.toggle('hidden', !expandido || soloLectura);
+  if (btnCancelarAbajo) btnCancelarAbajo.classList.toggle('hidden', !expandido || soloLectura);
 
   if (badgeEstado) {
     badgeEstado.textContent = enCurso ? '🔥 Entrenamiento en curso' : 'Listo para entrenar';
   }
+}
+
+function minimizarEntreno() {
+  if (!estadoEntrenoVivo) return;
+  sesionMinimizada = true;
+  actualizarInterfazEstado(true);
+}
+
+function expandirEntreno() {
+  if (!estadoEntrenoVivo) return;
+  sesionMinimizada = false;
+  document.querySelector('.nav-item[data-sec="entrenar"]')?.click();
+  actualizarInterfazEstado(true);
 }
 
 function actualizarBarraProgreso() {
@@ -112,6 +161,7 @@ export async function verificarEntrenoPendiente() {
   const btnIniciar = document.getElementById('btn-iniciar-entreno');
 
   if (AppState.esModoLectura()) {
+    sesionMinimizada = false;
     detenerRelojEntreno();
     btnIniciar.textContent = 'Ver Rutina del Día';
     btnGuardar.classList.add('hidden');
@@ -128,14 +178,18 @@ export async function verificarEntrenoPendiente() {
       respaldo.inicioMs = Date.now();
     }
     estadoEntrenoVivo = respaldo;
+    sesionMinimizada = false;
     const tituloFijo = document.getElementById('titulo-rutina-activa');
+    const tituloMin = document.getElementById('min-entreno-nombre');
     if (tituloFijo) tituloFijo.textContent = respaldo.rutinaNombre;
+    if (tituloMin) tituloMin.textContent = respaldo.rutinaNombre;
     document.getElementById('titulo-entreno-hoy').textContent = respaldo.rutinaNombre;
     document.getElementById('subtitulo-entreno-hoy').textContent = 'Sesión restaurada desde memoria local';
     actualizarInterfazEstado(true);
     iniciarRelojEntreno();
     renderizarSeriesEnVivo();
   } else {
+    sesionMinimizada = false;
     detenerRelojEntreno();
     actualizarInterfazEstado(false);
   }
@@ -146,6 +200,7 @@ export async function cancelarEntrenoActivo() {
 
   Storage.limpiarEntrenoTemporal(AppState.usuario.id);
   estadoEntrenoVivo = null;
+  sesionMinimizada = false;
   detenerRelojEntreno();
   detenerCronometro();
   await liberarPantallaEncendida();
@@ -178,7 +233,9 @@ export async function cargarEntrenoDelDia() {
     }
 
     const tituloFijo = document.getElementById('titulo-rutina-activa');
+    const tituloMin = document.getElementById('min-entreno-nombre');
     if (tituloFijo) tituloFijo.textContent = datos.rutina.nombre;
+    if (tituloMin) tituloMin.textContent = datos.rutina.nombre;
     document.getElementById('titulo-entreno-hoy').textContent = datos.rutina.nombre;
     document.getElementById('subtitulo-entreno-hoy').textContent = 'Marca cada serie con (✓) para activar el descanso';
 
@@ -213,6 +270,7 @@ export async function cargarEntrenoDelDia() {
       })
     };
 
+    sesionMinimizada = false;
     await activarPantallaEncendida();
     guardarRespaldoLocal();
     actualizarInterfazEstado(true);
@@ -286,7 +344,7 @@ function renderizarSeriesEnVivo() {
     </div>
   `).join('');
 
-  btnGuardar.classList.toggle('hidden', soloLectura);
+  btnGuardar.classList.toggle('hidden', soloLectura || sesionMinimizada);
 
   contenedor.querySelectorAll('input[data-campo]').forEach(input => {
     input.addEventListener('input', () => {
@@ -449,6 +507,7 @@ async function finalizarYGuardarEntreno() {
     const res = await peticionAPI('entreno.php', 'POST', { series: seriesParaEnviar });
     Storage.limpiarEntrenoTemporal(AppState.usuario.id);
     estadoEntrenoVivo = null;
+    sesionMinimizada = false;
     detenerRelojEntreno();
     detenerCronometro();
     await liberarPantallaEncendida();
@@ -472,6 +531,15 @@ export function initEntreno() {
   document.getElementById('btn-iniciar-entreno').addEventListener('click', cargarEntrenoDelDia);
   document.getElementById('btn-guardar-sesion').addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-finalizar-cabecera')?.addEventListener('click', finalizarYGuardarEntreno);
+  document.getElementById('btn-minimizar-entreno')?.addEventListener('click', minimizarEntreno);
+  document.getElementById('barra-entreno-minimizada')?.addEventListener('click', expandirEntreno);
+  document.getElementById('btn-abrir-descanso')?.addEventListener('click', () => {
+    if (estaCronometroActivo()) {
+      expandirCronometro();
+    } else {
+      iniciarCronometro(120);
+    }
+  });
   document.getElementById('btn-cancelar-entreno')?.addEventListener('click', cancelarEntrenoActivo);
   document.getElementById('btn-cancelar-entreno-abajo')?.addEventListener('click', cancelarEntrenoActivo);
 }

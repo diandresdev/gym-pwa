@@ -1,5 +1,7 @@
 let intervaloTimer = null;
 let tiempoFinMs = 0;
+let duracionTotalMs = 120000;
+let timerMinimizado = false;
 let wakeLock = null;
 let audioCtx = null;
 
@@ -79,14 +81,32 @@ function formatearSegundos(totalSegundos) {
   return `${String(min).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
 }
 
+function renderizarVisibilidadCronometro() {
+  const barra = document.getElementById('barra-cronometro');
+  const pildora = document.getElementById('pildora-descanso');
+  const activo = tiempoFinMs > 0;
+
+  if (barra) barra.classList.toggle('hidden', !activo || timerMinimizado);
+  if (pildora) pildora.classList.toggle('hidden', !activo || !timerMinimizado);
+}
+
 // Calcula siempre contra tiempoFinMs para no depender de ticks de setInterval
 function actualizarCronometro() {
   if (tiempoFinMs <= 0) return;
 
-  const restanteSeg = Math.max(0, Math.ceil((tiempoFinMs - Date.now()) / 1000));
+  const restanteMs = Math.max(0, tiempoFinMs - Date.now());
+  const restanteSeg = Math.ceil(restanteMs / 1000);
+  const texto = formatearSegundos(restanteSeg);
+
   const textoTiempo = document.getElementById('tiempo-restante');
-  if (textoTiempo) {
-    textoTiempo.textContent = formatearSegundos(restanteSeg);
+  const textoPildora = document.getElementById('tiempo-restante-pildora');
+  const barraProgreso = document.getElementById('barra-progreso-descanso');
+
+  if (textoTiempo) textoTiempo.textContent = texto;
+  if (textoPildora) textoPildora.textContent = texto;
+  if (barraProgreso) {
+    const pct = Math.max(0, Math.min(100, (restanteMs / Math.max(1, duracionTotalMs)) * 100));
+    barraProgreso.style.width = `${pct}%`;
   }
 
   if (restanteSeg <= 0) {
@@ -96,13 +116,42 @@ function actualizarCronometro() {
   }
 }
 
+export function estaCronometroActivo() {
+  return tiempoFinMs > 0;
+}
+
+export function minimizarCronometro() {
+  if (tiempoFinMs <= 0) return;
+  timerMinimizado = true;
+  renderizarVisibilidadCronometro();
+}
+
+export function expandirCronometro() {
+  if (tiempoFinMs <= 0) return;
+  timerMinimizado = false;
+  renderizarVisibilidadCronometro();
+  actualizarCronometro();
+}
+
+export function ajustarCronometro(deltaSegundos) {
+  if (tiempoFinMs <= 0) return;
+  obtenerAudioContext();
+  tiempoFinMs += deltaSegundos * 1000;
+  const restanteMs = tiempoFinMs - Date.now();
+  if (restanteMs > duracionTotalMs) {
+    duracionTotalMs = restanteMs;
+  }
+  actualizarCronometro();
+}
+
 export function iniciarCronometro(segundos = 120) {
   detenerCronometro();
   obtenerAudioContext();
 
-  const barra = document.getElementById('barra-cronometro');
-  tiempoFinMs = Date.now() + segundos * 1000;
-  if (barra) barra.classList.remove('hidden');
+  duracionTotalMs = Math.max(1000, segundos * 1000);
+  tiempoFinMs = Date.now() + duracionTotalMs;
+  timerMinimizado = false;
+  renderizarVisibilidadCronometro();
 
   actualizarCronometro();
   intervaloTimer = setInterval(actualizarCronometro, 300);
@@ -110,16 +159,21 @@ export function iniciarCronometro(segundos = 120) {
 
 export function detenerCronometro() {
   tiempoFinMs = 0;
+  timerMinimizado = false;
   if (intervaloTimer) {
     clearInterval(intervaloTimer);
     intervaloTimer = null;
   }
-  const barra = document.getElementById('barra-cronometro');
-  if (barra) barra.classList.add('hidden');
+  renderizarVisibilidadCronometro();
 }
 
 export function initTimer() {
   document.getElementById('btn-saltar-timer')?.addEventListener('click', detenerCronometro);
+  document.getElementById('btn-saltar-pildora')?.addEventListener('click', detenerCronometro);
+  document.getElementById('btn-minimizar-timer')?.addEventListener('click', minimizarCronometro);
+  document.getElementById('btn-expandir-timer')?.addEventListener('click', expandirCronometro);
+  document.getElementById('btn-rest-minus')?.addEventListener('click', () => ajustarCronometro(-15));
+  document.getElementById('btn-rest-plus')?.addEventListener('click', () => ajustarCronometro(15));
 
   // Si el usuario vuelve a abrir la pantalla o la app, recalcula y dispara alarma si ya venció
   document.addEventListener('visibilitychange', () => {

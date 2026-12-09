@@ -310,6 +310,77 @@ input:focus, select:focus {
 /* =========================================================
    SECCIÓN 1: ENTRENAR (CONSERVANDO ÁREAS TÁCTILES Y PLACEHOLDERS)
    ========================================================= */
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.minimized-workout-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 85;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border: none;
+  border-radius: var(--radius-input);
+  background: var(--accent);
+  color: var(--accent-text);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px var(--accent-glow);
+  transition: transform 0.15s ease, background-color 0.18s ease;
+}
+
+.minimized-workout-bar:active {
+  transform: scale(0.98);
+  background: var(--accent-strong);
+}
+
+.min-workout-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.min-workout-left span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.min-workout-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-text);
+  flex-shrink: 0;
+  animation: pulseDot 1.6s ease-in-out infinite;
+}
+
+.min-workout-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.min-workout-open {
+  background: rgba(255, 255, 255, 0.22);
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
 #sec-entrenar {
   padding-bottom: 84px;
 }
@@ -334,11 +405,44 @@ input:focus, select:focus {
 }
 
 .entreno-sticky-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
-.entreno-sticky-meta h3 {
-  font-size: 1.05rem;
+.btn-icon-min {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
+}
+
+.btn-icon-min svg {
+  width: 18px;
+  height: 18px;
+}
+
+.btn-icon-min:active {
+  transform: scale(0.94);
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.entreno-sticky-titles {
+  min-width: 0;
+}
+
+.entreno-sticky-titles h3 {
+  font-size: 1.02rem;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
@@ -350,30 +454,54 @@ input:focus, select:focus {
   align-items: center;
   gap: 4px;
   margin-top: 2px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--amber);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+.entreno-meta-90 {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.aviso-90min {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .entreno-sticky-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
+}
+
+#btn-abrir-descanso {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
 }
 
 #btn-finalizar-cabecera {
   min-height: 40px;
-  padding: 8px 14px;
-  font-size: 0.85rem;
+  padding: 8px 12px;
+  font-size: 0.84rem;
 }
 
 #btn-cancelar-entreno {
   flex-shrink: 0;
   min-width: 40px;
   min-height: 40px;
-  padding: 8px 12px;
+  padding: 8px 10px;
 }
 
 .entreno-sticky-progreso {
@@ -610,56 +738,171 @@ input:focus, select:focus {
   transition: width 0.24s ease;
 }
 
-/* Cronómetro inferior de descanso */
+/* Ventana flotante de descanso y píldora minimizada */
 .timer-banner {
   position: fixed;
-  bottom: 76px;
+  bottom: 78px;
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 28px);
-  max-width: 420px;
+  max-width: 404px;
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--accent);
-  border-radius: 16px;
-  padding: 12px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 18px var(--accent-glow);
+  border: 1px solid var(--accent-glow);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55), 0 0 20px var(--accent-glow);
   z-index: 95;
 }
 
-.timer-info {
+.timer-header {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.timer-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulseDot 1.6s ease-in-out infinite;
 }
 
 .timer-label {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.timer-min-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
   color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.timer-min-btn:active {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.timer-display-wrap {
+  text-align: center;
+  margin: 4px 0 12px;
 }
 
 #tiempo-restante {
-  font-size: 1.65rem;
+  display: block;
+  font-size: 2.25rem;
   font-weight: 800;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  line-height: 1;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.timer-progress-wrap {
+  width: 100%;
+  height: 6px;
+  background: var(--input-bg);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.timer-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--success) 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.timer-controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.timer-controls .btn {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 0.85rem;
 }
 
 #btn-saltar-timer {
-  min-height: 44px;
-  padding: 8px 16px;
   background: var(--accent);
   color: var(--accent-text);
   border: none;
+}
+
+/* Píldora minimizada de descanso */
+.rest-pill {
+  position: fixed;
+  bottom: 76px;
+  right: 14px;
+  z-index: 96;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 9999px;
+  padding: 4px 5px 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+}
+
+.rest-pill-time {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.rest-pill-time span:first-child {
+  color: var(--accent);
+}
+
+.rest-pill-skip {
+  background: var(--accent);
+  color: var(--accent-text);
+  border: none;
+  border-radius: 9999px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.15s ease;
+}
+
+.rest-pill-skip:active {
+  background: var(--accent-strong);
+  transform: scale(0.96);
 }
 
 /* =========================================================
@@ -910,7 +1153,9 @@ input:focus, select:focus {
 
 @media (prefers-reduced-motion: reduce) {
   .serie-item.serie-completada,
-  .btn-check-done {
+  .btn-check-done,
+  .min-workout-dot,
+  .timer-dot {
     animation: none !important;
   }
 
@@ -918,11 +1163,15 @@ input:focus, select:focus {
   .btn,
   .btn-borrar-text,
   .btn-icon-remove,
+  .btn-icon-min,
+  .minimized-workout-bar,
+  .rest-pill-skip,
   .icon-btn,
   .list-item,
   .serie-item,
   .serie-anterior-btn,
   .progress-bar-fill,
+  .timer-progress-fill,
   .nav-item,
   .nav-item .nav-icon,
   .tab-btn,

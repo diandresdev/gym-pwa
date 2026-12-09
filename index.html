@@ -87,21 +87,44 @@
         </div>
       </header>
 
+      <!-- BARRA FLOTANTE DE ENTRENO MINIMIZADO -->
+      <button type="button" id="barra-entreno-minimizada" class="minimized-workout-bar hidden">
+        <span class="min-workout-left">
+          <span class="min-workout-dot" aria-hidden="true"></span>
+          <span id="min-entreno-nombre">Entrenamiento en curso</span>
+        </span>
+        <span class="min-workout-right">
+          <strong id="min-entreno-tiempo">00:00</strong>
+          <span class="min-workout-open">Abrir</span>
+        </span>
+      </button>
+
       <!-- SECCIÓN 1: ENTRENO Y RUTINAS -->
       <section id="sec-entrenar">
         <!-- Cabecera fija visible durante el entrenamiento -->
         <div id="cabecera-entreno-fija" class="entreno-sticky-header hidden">
           <div class="entreno-sticky-top">
             <div class="entreno-sticky-meta">
-              <h3 id="titulo-rutina-activa">Entrenamiento</h3>
-              <span class="entreno-elapsed">⏱ <strong id="tiempo-transcurrido">00:00</strong></span>
+              <button type="button" id="btn-minimizar-entreno" class="btn-icon-min" title="Minimizar sesión" aria-label="Minimizar sesión">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+              </button>
+              <div class="entreno-sticky-titles">
+                <h3 id="titulo-rutina-activa">Entrenamiento</h3>
+                <span class="entreno-elapsed">⏱ <strong id="tiempo-transcurrido">00:00</strong> <span class="entreno-meta-90">• Meta ≤ 90m</span></span>
+              </div>
             </div>
             <div class="entreno-sticky-actions">
+              <button type="button" id="btn-abrir-descanso" class="btn btn-outline btn-sm" title="Abrir descanso" aria-label="Abrir cronómetro de descanso">⏱</button>
               <button type="button" id="btn-finalizar-cabecera" class="btn btn-sm">Finalizar</button>
               <button type="button" id="btn-cancelar-entreno" class="btn btn-danger btn-sm hidden" title="Salir sin guardar" aria-label="Salir sin guardar">
                 ✕
               </button>
             </div>
+          </div>
+
+          <!-- Aviso visual a los 90 minutos -->
+          <div id="aviso-90min" class="aviso-90min hidden" role="status">
+            ⚠️ Llevas 90 minutos o más en esta sesión. Considera finalizar pronto.
           </div>
 
           <!-- Barra de progreso en vivo -->
@@ -291,13 +314,37 @@
     </div>
   </div>
 
-  <!-- CRONÓMETRO INFERIOR DE DESCANSO -->
+  <!-- VENTANA FLOTANTE DE DESCANSO -->
   <div id="barra-cronometro" class="timer-banner hidden">
-    <div class="timer-info">
-      <span class="timer-label">⏱️ Descanso</span>
-      <strong id="tiempo-restante">02:00</strong>
+    <div class="timer-header">
+      <div class="timer-title-wrap">
+        <span class="timer-dot" aria-hidden="true"></span>
+        <span class="timer-label">Descanso</span>
+      </div>
+      <button type="button" id="btn-minimizar-timer" class="timer-min-btn" title="Minimizar descanso" aria-label="Minimizar descanso">—</button>
     </div>
-    <button type="button" id="btn-saltar-timer" class="btn btn-outline btn-sm">Saltar</button>
+
+    <div class="timer-display-wrap">
+      <strong id="tiempo-restante">02:00</strong>
+      <div class="timer-progress-wrap">
+        <div id="barra-progreso-descanso" class="timer-progress-fill" style="width: 100%;"></div>
+      </div>
+    </div>
+
+    <div class="timer-controls">
+      <button type="button" id="btn-rest-minus" class="btn btn-outline btn-sm">-15s</button>
+      <button type="button" id="btn-rest-plus" class="btn btn-outline btn-sm">+15s</button>
+      <button type="button" id="btn-saltar-timer" class="btn btn-sm">Saltar</button>
+    </div>
+  </div>
+
+  <!-- PÍLDORA FLOTANTE MINIMIZADA DE DESCANSO -->
+  <div id="pildora-descanso" class="rest-pill hidden">
+    <button type="button" id="btn-expandir-timer" class="rest-pill-time" title="Expandir descanso">
+      <span>⏱</span>
+      <strong id="tiempo-restante-pildora">02:00</strong>
+    </button>
+    <button type="button" id="btn-saltar-pildora" class="rest-pill-skip">Saltar</button>
   </div>
 
   <!-- BARRA DE NAVEGACIÓN INFERIOR CON ÍCONOS -->
