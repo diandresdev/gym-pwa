@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v2.1'; // Incrementado al añadir entreno-ui.js
+const CACHE_NAME = 'gym-track-v2.2'; // Incrementado tras pulido visual Meta 4
 const ASSETS = [
   '/',
   '/index.html',

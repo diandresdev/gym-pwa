@@ -4,7 +4,6 @@ import { escaparHTML } from '../core/utils.js';
 import { openSheet, closeSheet } from '../main.js';
 
 let instanciaGrafico = null;
-let rangoActual = 'semana';
 let metricaActual = 'peso_maximo';
 let subtabActual = 'lista';
 let modoCarpetas = 'routine'; // 'routine' | 'date'
@@ -18,6 +17,24 @@ const METRICAS_CONFIG = {
   volumen: { label: 'Volumen Sesión (kg)', prPrefix: 'Mejor vol.' },
   e1rm: { label: '1RM Estimado (kg)', prPrefix: 'Mejor 1RM' }
 };
+
+function obtenerFechaLima(fecha = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(fecha);
+}
+
+function obtenerInicioSemanaLima() {
+  const hoyStr = obtenerFechaLima();
+  const base = new Date(`${hoyStr}T12:00:00Z`);
+  const dia = base.getUTCDay();
+  const diaISO = dia === 0 ? 7 : dia;
+  base.setUTCDate(base.getUTCDate() - (diaISO - 1));
+  return base.toISOString().slice(0, 10);
+}
 
 function formatearDuracionSeg(segundos) {
   if (segundos === null || segundos === undefined || segundos === '' || Number.isNaN(Number(segundos))) {
@@ -83,6 +100,155 @@ function formatearFechaRelativa(fechaStr) {
   return formatearFecha(fechaStr, { day: 'numeric', month: 'short' });
 }
 
+function inferirNombreRutina(ejerciciosDia, rutinas) {
+  if (!Array.isArray(rutinas) || !rutinas.length || !ejerciciosDia.length) {
+    return 'Entrenamiento';
+  }
+  const nombresDia = new Set(ejerciciosDia.map(e => String(e.ejercicio || '').trim().toLowerCase()));
+  let mejorRutina = null;
+  let mejorCoincidencias = 0;
+
+  rutinas.forEach(r => {
+    const lista = r.ejercicios || [];
+    let matches = 0;
+    lista.forEach(e => {
+      if (nombresDia.has(String(e.nombre || '').trim().toLowerCase())) {
+        matches++;
+      }
+    });
+    if (matches > mejorCoincidencias) {
+      mejorCoincidencias = matches;
+      mejorRutina = r.nombre;
+    }
+  });
+
+  return mejorCoincidencias >= 2 ? mejorRutina : 'Entrenamiento';
+}
+
+function combinarHistorialCompleto(filasRecientes, filasCsv, rutinas) {
+  const sesionesOrden = [];
+  const sesionesMapa = {};
+  const fechasCubiertas = new Set();
+
+  (Array.isArray(filasRecientes) ? filasRecientes : []).forEach(f => {
+    const fechaDia = String(f.fecha_dia || '').slice(0, 10);
+    if (fechaDia) fechasCubiertas.add(fechaDia);
+
+    const key = f.sesion_key || fechaDia;
+    const totalSeries = Number(f.total_series) || 0;
+    const volumen = Number(f.volumen_total) || 0;
+
+    if (!sesionesMapa[key]) {
+      sesionesMapa[key] = {
+        sesion_key: key,
+        fecha_dia: fechaDia,
+        rutina_nombre: f.rutina_nombre || 'Entrenamiento',
+        duracion_sec: f.duracion_sec ?? null,
+        ejercicios: [],
+        totalSeries: 0,
+        totalVolumen: 0
+      };
+      sesionesOrden.push(sesionesMapa[key]);
+    }
+
+    sesionesMapa[key].ejercicios.push(f);
+    sesionesMapa[key].totalSeries += totalSeries;
+    sesionesMapa[key].totalVolumen += volumen;
+  });
+
+  // Agregar sesiones antiguas (> 30 días) obtenidas desde accion=csv agrupadas por día
+  const antiguasPorFecha = {};
+  (Array.isArray(filasCsv) ? filasCsv : []).forEach(row => {
+    const fechaDia = String(row.fecha || '').slice(0, 10);
+    if (!fechaDia || fechasCubiertas.has(fechaDia)) return;
+
+    if (!antiguasPorFecha[fechaDia]) {
+      antiguasPorFecha[fechaDia] = {};
+    }
+    const nombreEj = row.ejercicio || 'Ejercicio';
+    if (!antiguasPorFecha[fechaDia][nombreEj]) {
+      antiguasPorFecha[fechaDia][nombreEj] = {
+        ejercicio: nombreEj,
+        grupo_muscular: row.grupo_muscular || 'General',
+        total_series: 0,
+        peso_max: 0,
+        volumen_total: 0,
+        mejor_peso: null,
+        mejor_reps: null,
+        mejor_score: -1
+      };
+    }
+
+    const item = antiguasPorFecha[fechaDia][nombreEj];
+    const peso = Number(row.peso) || 0;
+    const reps = Number(row.repeticiones) || 0;
+    const score = peso * reps;
+
+    item.total_series += 1;
+    item.volumen_total += score;
+    if (peso > item.peso_max) item.peso_max = peso;
+    if (score > item.mejor_score || (score === item.mejor_score && peso > (item.mejor_peso || 0))) {
+      item.mejor_score = score;
+      item.mejor_peso = peso;
+      item.mejor_reps = reps;
+    }
+  });
+
+  Object.keys(antiguasPorFecha)
+    .sort((a, b) => b.localeCompare(a))
+    .forEach(fechaDia => {
+      const ejerciciosArr = Object.values(antiguasPorFecha[fechaDia]);
+      const totalSeries = ejerciciosArr.reduce((acc, e) => acc + e.total_series, 0);
+      const totalVolumen = ejerciciosArr.reduce((acc, e) => acc + e.volumen_total, 0);
+
+      sesionesOrden.push({
+        sesion_key: `csv_${fechaDia}`,
+        fecha_dia: fechaDia,
+        rutina_nombre: inferirNombreRutina(ejerciciosArr, rutinas),
+        duracion_sec: null,
+        ejercicios: ejerciciosArr,
+        totalSeries,
+        totalVolumen
+      });
+    });
+
+  sesionesOrden.sort((a, b) => String(b.fecha_dia).localeCompare(String(a.fecha_dia)));
+  return sesionesOrden;
+}
+
+function calcularRutinasHechasSemana(sesiones, rutinas) {
+  const inicioSemana = obtenerInicioSemanaLima();
+  const hoyLima = obtenerFechaLima();
+  const ejerciciosSemana = new Set();
+
+  sesiones.forEach(ses => {
+    if (ses.fecha_dia >= inicioSemana && ses.fecha_dia <= hoyLima) {
+      ses.ejercicios.forEach(item => {
+        if (item.ejercicio) {
+          ejerciciosSemana.add(String(item.ejercicio).trim().toLowerCase());
+        }
+      });
+    }
+  });
+
+  if (!Array.isArray(rutinas) || !rutinas.length) {
+    const diasSemana = new Set(
+      sesiones.filter(s => s.fecha_dia >= inicioSemana && s.fecha_dia <= hoyLima).map(s => s.fecha_dia)
+    );
+    return `${diasSemana.size}`;
+  }
+
+  let hechas = 0;
+  rutinas.forEach(r => {
+    const tiene = (r.ejercicios || []).some(e =>
+      ejerciciosSemana.has(String(e.nombre || '').trim().toLowerCase())
+    );
+    if (tiene) hechas++;
+  });
+
+  return `${hechas}/${rutinas.length}`;
+}
+
 function renderizarFilaSesion(ses, mostrarTagRutina) {
   const ins = obtenerInsigniaDia(ses.fecha_dia);
   const durTxt = formatearDuracionSeg(ses.duracion_sec);
@@ -131,7 +297,7 @@ function renderizarCarpetasHistorial() {
   if (!sesionesCache.length) {
     contenedor.innerHTML = `
       <div class="card historial-vacio">
-        <p class="muted">Aún no tienes entrenamientos registrados en ${rangoActual === 'semana' ? 'esta semana' : 'este mes'}.</p>
+        <p class="muted">Aún no tienes entrenamientos registrados.</p>
       </div>
     `;
     return;
@@ -305,7 +471,9 @@ async function abrirDetalleSesionSheet(sesionKey) {
       : `Máx ${escaparHTML(item.peso_max)}kg`;
 
     const setsDeDia = seriesDetalladas
-      ? seriesDetalladas.filter(f => String(f.fecha).slice(0, 10) === ses.fecha_dia && f.ejercicio === item.ejercicio)
+      ? seriesDetalladas
+          .filter(f => String(f.fecha).slice(0, 10) === ses.fecha_dia && f.ejercicio === item.ejercicio)
+          .sort((a, b) => Number(a.numero_serie) - Number(b.numero_serie))
       : [];
 
     return `
@@ -338,7 +506,7 @@ async function abrirDetalleSesionSheet(sesionKey) {
       <p class="muted">${durTxt ? `${escaparHTML(durTxt)} • ` : ''}${ses.totalSeries} series • <strong>${Math.round(ses.totalVolumen).toLocaleString('es-PE')} kg</strong></p>
     </div>
     <div id="hist-detail-ex-list" class="hist-detail-list">
-      ${renderEjercicios(null)}
+      ${renderEjercicios(csvDetalleCache.targetId === AppState.obtenerTargetId() ? csvDetalleCache.filas : null)}
     </div>
     <div class="hist-detail-footer">
       <button type="button" class="btn btn-outline" id="hist-sheet-cerrar">Cerrar</button>
@@ -354,62 +522,51 @@ async function abrirDetalleSesionSheet(sesionKey) {
     });
   });
 
-  try {
-    const filasCsv = await obtenerFilasCSVUsuario(AppState.obtenerTargetId());
-    const cont = document.getElementById('hist-detail-ex-list');
-    if (cont && filasCsv.length) {
-      cont.innerHTML = renderEjercicios(filasCsv);
-    }
-  } catch (_) {}
+  if (csvDetalleCache.targetId !== AppState.obtenerTargetId() || !csvDetalleCache.filas) {
+    try {
+      const filasCsv = await obtenerFilasCSVUsuario(AppState.obtenerTargetId());
+      const cont = document.getElementById('hist-detail-ex-list');
+      if (cont && filasCsv.length) {
+        cont.innerHTML = renderEjercicios(filasCsv);
+      }
+    } catch (_) {}
+  }
 }
 
-export async function cargarHistorialResumen(rango = rangoActual) {
-  rangoActual = rango;
-  csvDetalleCache = { targetId: null, filas: null };
+export async function cargarHistorialResumen() {
   const targetId = AppState.obtenerTargetId();
   const contenedor = document.getElementById('contenedor-historial-fechas');
   if (!contenedor) return;
 
   try {
-    const respuesta = await peticionAPI(`progreso.php?accion=historial&rango=${rango}&usuario_id=${targetId}`);
-    const filas = Array.isArray(respuesta) ? respuesta : [];
+    const [resHist, resCsv, resRutinas] = await Promise.allSettled([
+      peticionAPI(`progreso.php?accion=historial&rango=mes&usuario_id=${targetId}`),
+      peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`),
+      peticionAPI(`rutinas.php?usuario_id=${targetId}`)
+    ]);
 
-    const diasSet = new Set();
-    let sumaSeries = 0;
-    let sumaVolumen = 0;
-    const sesionesOrden = [];
-    const sesionesMapa = {};
+    const filasRecientes = resHist.status === 'fulfilled' && Array.isArray(resHist.value) ? resHist.value : [];
+    const filasCsv = resCsv.status === 'fulfilled' && Array.isArray(resCsv.value) ? resCsv.value : [];
+    const rutinas = resRutinas.status === 'fulfilled' && Array.isArray(resRutinas.value) ? resRutinas.value : [];
 
-    filas.forEach(f => {
-      diasSet.add(f.fecha_dia);
-      const totalSeries = Number(f.total_series) || 0;
-      const volumen = Number(f.volumen_total) || 0;
-      sumaSeries += totalSeries;
-      sumaVolumen += volumen;
+    if (resHist.status !== 'fulfilled' && resCsv.status !== 'fulfilled') {
+      throw new Error('Error al cargar historial');
+    }
 
-      const key = f.sesion_key || f.fecha_dia;
-      if (!sesionesMapa[key]) {
-        sesionesMapa[key] = {
-          sesion_key: key,
-          fecha_dia: f.fecha_dia,
-          rutina_nombre: f.rutina_nombre || 'Entrenamiento',
-          duracion_sec: f.duracion_sec ?? null,
-          ejercicios: [],
-          totalSeries: 0,
-          totalVolumen: 0
-        };
-        sesionesOrden.push(sesionesMapa[key]);
-      }
+    csvDetalleCache = { targetId, filas: filasCsv };
+    sesionesCache = combinarHistorialCompleto(filasRecientes, filasCsv, rutinas);
 
-      sesionesMapa[key].ejercicios.push(f);
-      sesionesMapa[key].totalSeries += totalSeries;
-      sesionesMapa[key].totalVolumen += volumen;
-    });
+    const totalVolumen = sesionesCache.reduce((acc, s) => acc + s.totalVolumen, 0);
+    const volTexto = totalVolumen >= 1000
+      ? `${(totalVolumen / 1000).toFixed(1).replace(/\.0$/, '')}t`
+      : `${Math.round(totalVolumen)} kg`;
 
-    sesionesCache = sesionesOrden;
-    document.getElementById('stat-dias').textContent = diasSet.size;
-    document.getElementById('stat-series').textContent = sumaSeries;
-    document.getElementById('stat-volumen').textContent = Math.round(sumaVolumen).toLocaleString('es-PE');
+    const statSesEl = document.getElementById('stat-sesiones');
+    const statVolEl = document.getElementById('stat-volumen');
+    const statSemEl = document.getElementById('stat-semana');
+    if (statSesEl) statSesEl.textContent = String(sesionesCache.length);
+    if (statVolEl) statVolEl.textContent = volTexto;
+    if (statSemEl) statSemEl.textContent = calcularRutinasHechasSemana(sesionesCache, rutinas);
 
     renderizarCarpetasHistorial();
   } catch (err) {
@@ -568,9 +725,7 @@ async function renderizarGraficoProgreso() {
           }
         });
         return;
-      } catch (_) {
-        // Si Chart.js falla al inicializar, cae al respaldo SVG
-      }
+      } catch (_) {}
     }
 
     if (svgWrap) {
@@ -591,7 +746,7 @@ async function renderizarGraficoProgreso() {
 }
 
 export async function actualizarGrafico() {
-  await cargarHistorialResumen(rangoActual);
+  await cargarHistorialResumen();
   await renderizarGraficoProgreso();
 }
 
@@ -617,7 +772,7 @@ function cambiarSubtabHistorial(subtab) {
 async function exportarHistorialCSV() {
   try {
     const targetId = AppState.obtenerTargetId();
-    const filas = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
+    const filas = await obtenerFilasCSVUsuario(targetId);
 
     if (!filas.length) {
       alert('Aún no hay series registradas para exportar.');
@@ -657,14 +812,6 @@ async function exportarHistorialCSV() {
 export function initProgreso() {
   document.getElementById('filtro-ejercicio-grafico')?.addEventListener('change', renderizarGraficoProgreso);
   document.getElementById('btn-descargar-csv')?.addEventListener('click', exportarHistorialCSV);
-
-  document.querySelectorAll('[data-rango-hist]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-rango-hist]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      cargarHistorialResumen(btn.dataset.rangoHist);
-    });
-  });
 
   document.querySelectorAll('[data-subtab-hist]').forEach(btn => {
     btn.addEventListener('click', () => {

@@ -574,6 +574,9 @@ export function initAuth(alIniciarSesion) {
   });
 
   document.getElementById('btn-tema')?.addEventListener('click', alternarTemaGlobal);
+  document.querySelectorAll('[data-toggle-tema]').forEach(btn => {
+    btn.addEventListener('click', alternarTemaGlobal);
+  });
   document.getElementById('btn-salir')?.addEventListener('click', abrirSheetConfirmarSalida);
   document.getElementById('btn-editar-perfil')?.addEventListener('click', abrirSheetEditarPerfil);
   document.getElementById('btn-cambiar-password')?.addEventListener('click', abrirSheetCambiarPassword);

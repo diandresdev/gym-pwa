@@ -70,23 +70,6 @@
 
     <!-- VISTA PRINCIPAL DE LA APP -->
     <div id="app-view" class="hidden">
-      <header class="top-bar">
-        <div class="top-bar-brand">
-          <div class="top-bar-logo" aria-hidden="true">
-            <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
-            </svg>
-          </div>
-          <div>
-            <h2 id="header-titulo">Entreno</h2>
-            <p class="muted top-bar-sub">GymTrack</p>
-          </div>
-        </div>
-        <div class="top-bar-actions">
-          <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
-        </div>
-      </header>
-
       <!-- BARRA FLOTANTE DE ENTRENO MINIMIZADO -->
       <button type="button" id="barra-entreno-minimizada" class="minimized-workout-bar hidden">
         <span class="min-workout-left">
@@ -101,6 +84,17 @@
 
       <!-- SECCIÓN 1: ENTRENO Y RUTINAS -->
       <section id="sec-entrenar">
+        <div id="entreno-view-header" class="view-header">
+          <div>
+            <h2 class="view-title">Entrenar</h2>
+            <p id="etiqueta-hoy" class="view-sub muted"></p>
+          </div>
+          <div class="view-header-actions">
+            <button type="button" id="btn-restaurar-horario" class="btn-link-amber hidden">Restaurar</button>
+            <button type="button" id="btn-toggle-nueva-rutina" class="btn-rutina-nueva">+ Rutina</button>
+            <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
+          </div>
+        </div>
         <!-- Cabecera fija visible durante el entrenamiento -->
         <div id="cabecera-entreno-fija" class="entreno-sticky-header hidden">
           <div class="entreno-sticky-top">
@@ -156,16 +150,10 @@
         </div>
 
         <!-- Tarjeta de inicio / Semana Flexible (cuando no hay entrenamiento activo) -->
-        <div id="tarjeta-inicio-entreno" class="card">
-          <div class="week-header">
-            <span class="badge" id="badge-estado-entreno">Tu Semana (Flexible)</span>
-            <div class="week-header-actions">
-              <button type="button" id="btn-restaurar-horario" class="btn-link-amber hidden">Restaurar horario base</button>
-              <span id="etiqueta-hoy" class="week-today-label"></span>
-            </div>
+        <div id="tarjeta-inicio-entreno" class="week-wrap-block">
+          <div class="card week-strip-card">
+            <div id="tira-semana" class="week-strip" role="tablist" aria-label="Días de la semana"></div>
           </div>
-
-          <div id="tira-semana" class="week-strip" role="tablist" aria-label="Días de la semana"></div>
 
           <div id="dia-seleccionado-detalle" class="selected-day-card">
             <div class="selected-day-top">
@@ -176,21 +164,6 @@
               <span id="estado-rutina-dia" class="badge hidden">Planificada</span>
             </div>
             <p id="subtitulo-entreno-hoy" class="muted selected-day-desc">Selecciona el día o inicia tu rutina programada</p>
-
-            <!-- Selector rápido por si quieres entrenar la rutina de otro día -->
-            <div id="caja-selector-dia-entreno" class="selector-dia-compacto">
-              <label class="muted" for="select-dia-entreno">Día base a entrenar</label>
-              <select id="select-dia-entreno">
-                <option value="auto">Automático (Según el día de hoy)</option>
-                <option value="1">Lunes</option>
-                <option value="2">Martes</option>
-                <option value="3">Miércoles</option>
-                <option value="4">Jueves</option>
-                <option value="5">Viernes</option>
-                <option value="6">Sábado</option>
-                <option value="7">Domingo</option>
-              </select>
-            </div>
 
             <button type="button" id="btn-iniciar-entreno" class="btn">⚡ Empezar Entrenamiento</button>
 
@@ -213,99 +186,50 @@
         <div id="sec-rutinas" class="rutinas-en-entreno">
           <div class="rutinas-section-header">
             <h3 class="bloque-titulo">Mis Rutinas</h3>
-            <button type="button" id="btn-toggle-nueva-rutina" class="btn-rutina-nueva" aria-expanded="false">+ Nueva Rutina</button>
-          </div>
-
-          <div id="card-crear-rutina" class="card hidden">
-            <div class="card-nuevo-ej-header">
-              <h3>Crear Día de Rutina</h3>
-              <button type="button" id="btn-cerrar-nueva-rutina" class="btn-icon-remove" aria-label="Cerrar formulario de rutina">✕</button>
-            </div>
-            <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
-            <select id="rutina-dia">
-              <option value="1">Lunes</option>
-              <option value="2">Martes</option>
-              <option value="3">Miércoles</option>
-              <option value="4">Jueves</option>
-              <option value="5">Viernes</option>
-              <option value="6">Sábado</option>
-              <option value="7">Domingo</option>
-            </select>
-            <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
+            <span class="muted rutinas-hint">Toca ▶ para iniciar</span>
           </div>
 
           <div id="lista-rutinas" class="rutinas-lista rutinas-grid-2x2"></div>
-
-          <div id="card-asignar-ejercicio" class="card">
-            <h3>Asignar Ejercicio a Día</h3>
-            <select id="asig-rutina"></select>
-            <select id="asig-ejercicio"></select>
-            <label class="muted" for="asig-series">Series objetivo</label>
-            <input type="number" id="asig-series" value="3" min="1" max="10" />
-            <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
-          </div>
-        </div>
-
-        <!-- MODAL DE RUTINA (Mover día / Elegir otra rutina) -->
-        <div id="modal-rutina-accion" class="rutina-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-rutina-titulo">
-          <div class="card rutina-modal-card">
-            <div class="card-nuevo-ej-header">
-              <h3 id="modal-rutina-titulo">Acción</h3>
-              <button type="button" id="btn-cerrar-modal-rutina" class="btn-icon-remove" aria-label="Cerrar ventana">✕</button>
-            </div>
-            <div id="modal-rutina-contenido"></div>
-          </div>
         </div>
       </section>
 
       <!-- SECCIÓN 2: HISTORIAL Y PROGRESO -->
       <section id="sec-historial" class="hidden">
-        <div class="tabs historial-subtabs" role="tablist" aria-label="Vistas de historial">
-          <button type="button" id="subtab-hist-btn" class="tab-btn active" data-subtab-hist="lista" role="tab" aria-selected="true">Historial</button>
-          <button type="button" id="subtab-prog-btn" class="tab-btn" data-subtab-hist="graficas" role="tab" aria-selected="false">Progreso y Gráficas</button>
+        <div class="view-header">
+          <h2 class="view-title">Historial</h2>
+          <div class="view-header-actions">
+            <button type="button" id="btn-descargar-csv" class="btn-header-pill" title="Exportar historial a CSV">📥 CSV</button>
+            <div class="header-subtabs" role="tablist" aria-label="Vistas de historial">
+              <button type="button" id="subtab-hist-btn" class="tab-btn active" data-subtab-hist="lista" role="tab" aria-selected="true">Carpetas</button>
+              <button type="button" id="subtab-prog-btn" class="tab-btn" data-subtab-hist="graficas" role="tab" aria-selected="false">Gráficas</button>
+            </div>
+            <button type="button" class="icon-btn" data-toggle-tema="1" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
+          </div>
         </div>
 
         <div id="panel-historial-lista">
-          <!-- HISTORIAL SEMANAL Y MENSUAL -->
-          <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-              <h3>Resumen de Actividad</h3>
+          <div class="stats-grid hist-stats-bar">
+            <div class="stat-box">
+              <strong id="stat-sesiones">0</strong>
+              <span class="muted">Sesiones</span>
             </div>
-
-            <div class="tabs" style="margin-bottom: 14px;">
-              <button type="button" class="tab-btn active" data-rango-hist="semana">Esta Semana</button>
-              <button type="button" class="tab-btn" data-rango-hist="mes">Este Mes</button>
+            <div class="stat-box">
+              <strong id="stat-volumen">0</strong>
+              <span class="muted">Volumen</span>
             </div>
-
-            <div class="stats-grid">
-              <div class="stat-box">
-                <span class="muted" style="font-size: 0.75rem;">Días Activos</span>
-                <strong id="stat-dias">0</strong>
-              </div>
-              <div class="stat-box">
-                <span class="muted" style="font-size: 0.75rem;">Series Totales</span>
-                <strong id="stat-series">0</strong>
-              </div>
-              <div class="stat-box">
-                <span class="muted" style="font-size: 0.75rem;">Volumen (kg)</span>
-                <strong id="stat-volumen">0</strong>
-              </div>
-            </div>
-
-            <div class="tabs hist-folder-tabs" role="tablist" aria-label="Organizar historial">
-              <button type="button" id="hist-mode-routine" class="tab-btn active" data-hist-mode="routine" role="tab" aria-selected="true">📁 Por Rutina</button>
-              <button type="button" id="hist-mode-date" class="tab-btn" data-hist-mode="date" role="tab" aria-selected="false">📅 Por Fecha</button>
-            </div>
-
-            <div id="contenedor-historial-fechas">
-              <p class="muted">Cargando tu historial...</p>
+            <div class="stat-box">
+              <strong id="stat-semana">0/0</strong>
+              <span class="muted">Esta semana</span>
             </div>
           </div>
 
-          <div class="card">
-            <h3>Exportar Historial</h3>
-            <p class="muted" style="margin-bottom: 10px;">Descarga todas tus series registradas en un archivo CSV.</p>
-            <button type="button" id="btn-descargar-csv" class="btn btn-outline">📥 Descargar CSV</button>
+          <div class="tabs hist-folder-tabs" role="tablist" aria-label="Organizar historial">
+            <button type="button" id="hist-mode-routine" class="tab-btn active" data-hist-mode="routine" role="tab" aria-selected="true">📁 Por Rutina</button>
+            <button type="button" id="hist-mode-date" class="tab-btn" data-hist-mode="date" role="tab" aria-selected="false">📅 Por Fecha</button>
+          </div>
+
+          <div id="contenedor-historial-fechas">
+            <p class="muted">Cargando tu historial...</p>
           </div>
         </div>
 
@@ -339,63 +263,44 @@
         </div>
       </section>
 
-      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + IMPORTAR JSON -->
+      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS -->
       <section id="sec-ejercicios" class="hidden">
-        <div class="ejercicios-toolbar">
-          <div class="search-input-wrap">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
-            </svg>
-            <input type="search" id="buscar-ejercicio" placeholder="Buscar ejercicio..." aria-label="Buscar ejercicio" />
+        <div class="view-header">
+          <h2 class="view-title">Ejercicios</h2>
+          <div class="view-header-actions">
+            <button type="button" id="btn-import-json-ex" class="btn-header-pill" title="Importar o gestionar JSON">📂 JSON</button>
+            <button type="button" id="btn-toggle-ex-view" class="icon-btn" title="Alternar carpetas / cuadrícula" aria-label="Alternar carpetas o cuadrícula">
+              <svg id="icon-ex-view-grouped" class="ex-view-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"/></svg>
+              <svg id="icon-ex-view-grid" class="ex-view-icon hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+            </button>
+            <button type="button" id="btn-toggle-nuevo-ejercicio" class="btn btn-crear-ej">+ Nuevo</button>
+            <button type="button" class="icon-btn" data-toggle-tema="1" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
           </div>
-          <button type="button" id="btn-toggle-nuevo-ejercicio" class="btn btn-crear-ej" aria-expanded="false">+ Crear</button>
+        </div>
+
+        <div class="search-input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+          </svg>
+          <input type="search" id="buscar-ejercicio" placeholder="Buscar ejercicio o músculo..." aria-label="Buscar ejercicio" />
+          <button type="button" id="btn-clear-ex-search" class="search-clear-btn hidden" aria-label="Limpiar búsqueda">✕</button>
         </div>
 
         <div id="filtros-grupo-ejercicios" class="muscle-filters hidden" role="group" aria-label="Filtrar por grupo muscular"></div>
 
-        <div id="card-nuevo-ejercicio" class="card hidden">
-          <div class="card-nuevo-ej-header">
-            <h3>Nuevo Ejercicio</h3>
-            <button type="button" id="btn-cerrar-nuevo-ejercicio" class="btn-icon-remove" aria-label="Cerrar formulario">✕</button>
-          </div>
-          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
-          <select id="ej-grupo">
-            <option value="Pecho">Pecho</option>
-            <option value="Espalda">Espalda</option>
-            <option value="Pierna">Pierna / Glúteo</option>
-            <option value="Hombro">Hombro</option>
-            <option value="Brazo">Brazo</option>
-          </select>
-          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
-        </div>
-
         <div id="lista-ejercicios" class="ejercicios-lista"></div>
 
-        <div id="card-importar-json" class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
-            <div>
-              <h3>Gestión de Datos (JSON)</h3>
-              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga o reinicia tus rutinas rápidamente</p>
-            </div>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
-            <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.85rem;">
-              📂 Subir .JSON
-              <input type="file" id="jsonFileInput" accept=".json,application/json" style="display: none;" />
-            </label>
-            <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.85rem;">
-              ⚡ Pack Base
-            </button>
-          </div>
-          <!-- Botón para limpiar todo de golpe -->
-          <button type="button" id="btn-limpiar-todo" class="btn btn-danger" style="font-size: 0.85rem; width: 100%;">
-            🗑️ Eliminar todos los ejercicios y rutinas
-          </button>
-        </div>
+        <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
       </section>
 
       <!-- SECCIÓN 4: PERFIL v2, PREFERENCIAS, CUENTA Y COMPARTIR -->
       <section id="sec-perfil" class="hidden">
+        <div class="view-header">
+          <h2 class="view-title">Perfil</h2>
+          <div class="view-header-actions">
+            <button type="button" class="icon-btn" data-toggle-tema="1" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
+          </div>
+        </div>
         <!-- Aviso de solo lectura cuando se visualiza un perfil compartido -->
         <div id="perfil-badge-lectura" class="card perfil-lectura-banner hidden">
           <div>

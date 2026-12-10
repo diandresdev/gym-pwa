@@ -96,10 +96,6 @@ function obtenerDiaSemanaISO(diaBaseOverride = null) {
   if (diaBoton && /^[1-7]$/.test(diaBoton)) {
     return Number(diaBoton);
   }
-  const selectDia = document.getElementById('select-dia-entreno');
-  if (selectDia && selectDia.value !== 'auto') {
-    return Number(selectDia.value);
-  }
   const dia = new Date().getDay();
   return dia === 0 ? 7 : dia;
 }
@@ -128,6 +124,7 @@ function asegurarCamposEstadoUI(estado) {
 }
 
 function actualizarInterfazEstado(enCurso) {
+  const entrenoHeader = document.getElementById('entreno-view-header');
   const tarjetaInicio = document.getElementById('tarjeta-inicio-entreno');
   const cabeceraFija = document.getElementById('cabecera-entreno-fija');
   const barraMinimizada = document.getElementById('barra-entreno-minimizada');
@@ -139,12 +136,12 @@ function actualizarInterfazEstado(enCurso) {
   const btnCancelar = document.getElementById('btn-cancelar-entreno');
   const btnGuardar = document.getElementById('btn-guardar-sesion');
   const btnCancelarAbajo = document.getElementById('btn-cancelar-entreno-abajo');
-  const badgeEstado = document.getElementById('badge-estado-entreno');
   const soloLectura = AppState.esModoLectura();
 
   const expandido = enCurso && !sesionMinimizada;
   const minimizado = enCurso && sesionMinimizada;
 
+  if (entrenoHeader) entrenoHeader.classList.toggle('hidden', expandido);
   if (tarjetaInicio) tarjetaInicio.classList.toggle('hidden', enCurso);
   if (cabeceraFija) cabeceraFija.classList.toggle('hidden', !expandido);
   if (barraMinimizada) barraMinimizada.classList.toggle('hidden', !minimizado);
@@ -157,10 +154,6 @@ function actualizarInterfazEstado(enCurso) {
   if (btnCancelar) btnCancelar.classList.toggle('hidden', !expandido || soloLectura);
   if (btnGuardar) btnGuardar.classList.toggle('hidden', !expandido || soloLectura);
   if (btnCancelarAbajo) btnCancelarAbajo.classList.toggle('hidden', !expandido || soloLectura);
-
-  if (badgeEstado) {
-    badgeEstado.textContent = enCurso ? '🔥 Entrenamiento en curso' : 'Tu Semana (Flexible)';
-  }
 }
 
 function minimizarEntreno() {
@@ -739,10 +732,6 @@ export function initEntreno() {
   manejarNavegacionSesionActiva();
 
   document.getElementById('btn-iniciar-entreno').addEventListener('click', () => cargarEntrenoDelDia());
-  document.getElementById('select-dia-entreno')?.addEventListener('change', () => {
-    const btnIniciar = document.getElementById('btn-iniciar-entreno');
-    if (btnIniciar) btnIniciar.dataset.diaBase = '';
-  });
   document.getElementById('btn-guardar-sesion').addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-finalizar-cabecera')?.addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-minimizar-entreno')?.addEventListener('click', minimizarEntreno);

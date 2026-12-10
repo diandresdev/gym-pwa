@@ -65,10 +65,20 @@ const PLANTILLA_BASE = {
   ]
 };
 
+const COLORES_MUSCULO = {
+  pecho: '#2f80ed',
+  espalda: '#22c55e',
+  pierna: '#8b5cf6',
+  hombro: '#f59e0b',
+  brazo: '#ec4899'
+};
+
 let ejerciciosCache = [];
+let ultimasMarcasPorNombre = {};
 let filtroTexto = '';
 let filtroGrupo = 'Todos';
-let mostrarFormularioNuevo = false;
+let vistaAgrupada = true;
+let gruposExpandidos = {};
 
 export function obtenerEjerciciosCache() {
   return [...ejerciciosCache];
@@ -82,6 +92,14 @@ function normalizarTexto(valor) {
     .toLowerCase();
 }
 
+function obtenerColorMusculo(grupo) {
+  const norm = normalizarTexto(grupo);
+  for (const key of Object.keys(COLORES_MUSCULO)) {
+    if (norm.includes(key)) return COLORES_MUSCULO[key];
+  }
+  return '#94a3b8';
+}
+
 function obtenerGruposDisponibles(ejercicios) {
   const grupos = [];
   ejercicios.forEach(ej => {
@@ -91,23 +109,30 @@ function obtenerGruposDisponibles(ejercicios) {
   return ['Todos', ...grupos];
 }
 
-function sincronizarVisibilidadFormulario(soloLectura) {
-  if (soloLectura) mostrarFormularioNuevo = false;
+function construirMapaUltimasMarcas(filasCsv) {
+  const mapa = {};
+  (Array.isArray(filasCsv) ? filasCsv : []).forEach(row => {
+    const clave = normalizarTexto(row.ejercicio);
+    if (!clave) return;
+    const fecha = String(row.fecha || '').slice(0, 10);
+    const peso = Number(row.peso) || 0;
+    const reps = Number(row.repeticiones) || 0;
 
-  const cardCrear = document.getElementById('card-nuevo-ejercicio');
-  const cardImportar = document.getElementById('card-importar-json');
-  const btnToggle = document.getElementById('btn-toggle-nuevo-ejercicio');
+    if (!mapa[clave]) {
+      mapa[clave] = { fecha, peso, reps };
+      return;
+    }
+    // csv viene ordenado por fecha DESC; conservar la fecha más reciente y dentro de ella la mejor marca
+    if (fecha === mapa[clave].fecha && peso * reps > mapa[clave].peso * mapa[clave].reps) {
+      mapa[clave] = { fecha, peso, reps };
+    }
+  });
+  return mapa;
+}
 
-  if (cardCrear) {
-    cardCrear.classList.toggle('hidden', soloLectura || !mostrarFormularioNuevo);
-  }
-  if (cardImportar) {
-    cardImportar.classList.toggle('hidden', soloLectura);
-  }
-  if (btnToggle) {
-    btnToggle.classList.toggle('hidden', soloLectura);
-    btnToggle.setAttribute('aria-expanded', String(!soloLectura && mostrarFormularioNuevo));
-  }
+function sincronizarBotonesLectura(soloLectura) {
+  document.getElementById('btn-toggle-nuevo-ejercicio')?.classList.toggle('hidden', soloLectura);
+  document.getElementById('btn-import-json-ex')?.classList.toggle('hidden', soloLectura);
 }
 
 function renderizarFiltrosGrupo() {
@@ -129,12 +154,47 @@ function renderizarFiltrosGrupo() {
   contenedor.classList.remove('hidden');
   contenedor.innerHTML = grupos.map(grupo => {
     const activo = filtroGrupo === grupo;
-    return `<button type="button" class="muscle-chip${activo ? ' active' : ''}" data-grupo="${escaparHTML(grupo)}" aria-pressed="${activo}">${escaparHTML(grupo)}</button>`;
+    const conteo = grupo === 'Todos'
+      ? ejerciciosCache.length
+      : ejerciciosCache.filter(e => (e.grupo_muscular || 'General') === grupo).length;
+    return `
+      <button type="button" class="muscle-chip${activo ? ' active' : ''}" data-grupo="${escaparHTML(grupo)}" aria-pressed="${activo}">
+        ${escaparHTML(grupo)} <span class="muscle-chip-count">(${conteo})</span>
+      </button>
+    `;
   }).join('');
+}
+
+function renderizarTarjetaEjercicio(ej) {
+  const grupo = ej.grupo_muscular || 'General';
+  const color = obtenerColorMusculo(grupo);
+  const marca = ultimasMarcasPorNombre[normalizarTexto(ej.nombre)] || null;
+
+  return `
+    <button type="button" class="ej-grid-card" data-ej-card="${escaparHTML(ej.id)}">
+      <div class="ej-grid-top">
+        <span class="ej-grid-muscle">
+          <span class="ej-muscle-dot" style="background-color: ${color};" aria-hidden="true"></span>
+          ${escaparHTML(grupo)}
+        </span>
+        <p class="ej-grid-name">${escaparHTML(ej.nombre)}</p>
+      </div>
+      ${marca
+        ? `<span class="ej-grid-badge has-record">${escaparHTML(marca.peso)} kg × ${escaparHTML(marca.reps)}</span>`
+        : `<span class="ej-grid-badge">Sin registro</span>`}
+    </button>
+  `;
 }
 
 function renderizarListaEjercicios() {
   const contenedor = document.getElementById('lista-ejercicios');
+  const iconGrouped = document.getElementById('icon-ex-view-grouped');
+  const iconGrid = document.getElementById('icon-ex-view-grid');
+  const btnClear = document.getElementById('btn-clear-ex-search');
+
+  if (iconGrouped) iconGrouped.classList.toggle('hidden', !vistaAgrupada);
+  if (iconGrid) iconGrid.classList.toggle('hidden', vistaAgrupada);
+  if (btnClear) btnClear.classList.toggle('hidden', !String(filtroTexto || '').trim());
   if (!contenedor) return;
 
   const soloLectura = AppState.esModoLectura();
@@ -142,7 +202,7 @@ function renderizarListaEjercicios() {
   if (!ejerciciosCache.length) {
     const mensajeVacio = soloLectura
       ? 'Este usuario aún no tiene ejercicios registrados.'
-      : 'No hay ejercicios registrados aún. Usa "⚡ Pack Base" abajo para empezar al toque.';
+      : 'No hay ejercicios registrados aún. Toca "📂 JSON" arriba para cargar el Pack Base o "+ Nuevo".';
     contenedor.innerHTML = `<div class="card ejercicios-vacio"><p class="muted">${mensajeVacio}</p></div>`;
     return;
   }
@@ -162,21 +222,35 @@ function renderizarListaEjercicios() {
     return;
   }
 
-  contenedor.innerHTML = filtrados.map(ej => {
-    const grupo = ej.grupo_muscular || 'General';
-    const equipo = ej.equipo ? ` • ${escaparHTML(ej.equipo)}` : '';
-    return `
-      <div class="ejercicio-card ejercicio-card-clickable" data-ej-card="${escaparHTML(ej.id)}">
-        <div class="ejercicio-info">
-          <p class="ejercicio-nombre">${escaparHTML(ej.nombre)}</p>
-          <p class="ejercicio-meta">
-            <span class="badge">${escaparHTML(grupo)}</span>${equipo ? `<span class="muted">${equipo}</span>` : ''}
-          </p>
-        </div>
-        ${!soloLectura ? `<button type="button" class="btn-icon-remove" data-del-ej="${escaparHTML(ej.id)}" aria-label="Eliminar ${escaparHTML(ej.nombre)}" title="Eliminar ejercicio">✕</button>` : ''}
+  if (vistaAgrupada && filtroGrupo === 'Todos' && !q) {
+    const grupos = obtenerGruposDisponibles(filtrados).filter(g => g !== 'Todos');
+    contenedor.innerHTML = `
+      <div class="ej-folders-list">
+        ${grupos.map((grupo, idx) => {
+          const items = filtrados.filter(e => (e.grupo_muscular || 'General') === grupo);
+          const abierto = gruposExpandidos[grupo] !== undefined ? gruposExpandidos[grupo] : idx === 0;
+          const color = obtenerColorMusculo(grupo);
+
+          return `
+            <div class="ej-folder">
+              <button type="button" class="ej-folder-trigger" data-toggle-ej-grupo="${escaparHTML(grupo)}" aria-expanded="${abierto}">
+                <span class="ej-folder-left">
+                  <span class="ej-muscle-dot ej-muscle-dot-lg" style="background-color: ${color};" aria-hidden="true"></span>
+                  <strong>${escaparHTML(grupo)}</strong>
+                  <span class="badge">${items.length}</span>
+                </span>
+                <span class="hist-accordion-arrow${abierto ? ' is-open' : ''}" aria-hidden="true">▾</span>
+              </button>
+              ${abierto ? `<div class="ej-grid-2 ej-folder-body">${items.map(renderizarTarjetaEjercicio).join('')}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
       </div>
     `;
-  }).join('');
+    return;
+  }
+
+  contenedor.innerHTML = `<div class="ej-grid-2">${filtrados.map(renderizarTarjetaEjercicio).join('')}</div>`;
 }
 
 async function abrirDetalleEjercicioSheet(ejId) {
@@ -185,7 +259,6 @@ async function abrirDetalleEjercicioSheet(ejId) {
   const soloLectura = AppState.esModoLectura();
   const targetId = AppState.obtenerTargetId();
 
-  let historialHtml = '<p class="muted" style="text-align: center; padding: 12px 0;">Cargando marcas recientes...</p>';
   const renderSheet = (contenidoHistorial) => {
     const tiktokUrl = `https://www.tiktok.com/search?q=${encodeURIComponent(ej.nombre)}`;
     openSheet(`
@@ -227,55 +300,157 @@ async function abrirDetalleEjercicioSheet(ejId) {
     });
   };
 
-  renderSheet(historialHtml);
+  renderSheet('<p class="muted" style="text-align: center; padding: 12px 0;">Cargando marcas recientes...</p>');
 
   try {
     const puntos = await peticionAPI(`progreso.php?accion=grafico&usuario_id=${targetId}&ejercicio_id=${ej.id}`);
     const lista = Array.isArray(puntos) ? puntos.slice(-4).reverse() : [];
-    if (!lista.length) {
-      historialHtml = '<p class="muted ej-detail-empty">Aún no hay sesiones registradas para este ejercicio.</p>';
-    } else {
-      historialHtml = lista.map(p => `
-        <div class="ej-detail-row">
-          <div>
-            <strong>${escaparHTML(p.fecha || p.mes || '')}</strong>
-            <p class="muted">${escaparHTML(p.rutina_nombre || 'Entrenamiento')}</p>
+    const html = !lista.length
+      ? '<p class="muted ej-detail-empty">Aún no hay sesiones registradas para este ejercicio.</p>'
+      : lista.map(p => `
+          <div class="ej-detail-row">
+            <div>
+              <strong>${escaparHTML(p.fecha || p.mes || '')}</strong>
+              <p class="muted">${escaparHTML(p.rutina_nombre || 'Entrenamiento')}</p>
+            </div>
+            <div class="ej-detail-nums">
+              <strong class="ej-detail-pr">${escaparHTML(p.peso_maximo)} kg</strong>
+              <span class="muted">Vol: ${Math.round(Number(p.volumen) || 0)} kg</span>
+            </div>
           </div>
-          <div class="ej-detail-nums">
-            <strong class="ej-detail-pr">${escaparHTML(p.peso_maximo)} kg</strong>
-            <span class="muted">Vol: ${Math.round(Number(p.volumen) || 0)} kg</span>
-          </div>
-        </div>
-      `).join('');
-    }
+        `).join('');
+
     const cont = document.querySelector('#gt-sheet-content .ej-detail-history');
-    if (cont) cont.innerHTML = historialHtml;
+    if (cont) cont.innerHTML = html;
   } catch (_) {
     const cont = document.querySelector('#gt-sheet-content .ej-detail-history');
     if (cont) cont.innerHTML = '<p class="muted ej-detail-empty">No se pudieron consultar las marcas previas.</p>';
   }
 }
 
+function abrirSheetNuevoEjercicio() {
+  if (AppState.esModoLectura()) return;
+
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Nuevo Ejercicio</h3>
+    <form id="sheet-form-nuevo-ej" class="gt-sheet-form">
+      <div class="gt-field">
+        <label class="muted" for="sheet-ej-nombre">Nombre del ejercicio</label>
+        <input id="sheet-ej-nombre" type="text" required maxlength="80" placeholder="Ej: Press de Banca" />
+      </div>
+      <div class="gt-field">
+        <label class="muted" for="sheet-ej-grupo">Grupo muscular</label>
+        <select id="sheet-ej-grupo">
+          <option value="Pecho">Pecho</option>
+          <option value="Espalda">Espalda</option>
+          <option value="Pierna">Pierna / Glúteo</option>
+          <option value="Hombro">Hombro</option>
+          <option value="Brazo">Brazo</option>
+        </select>
+      </div>
+      <div class="gt-sheet-actions">
+        <button type="button" class="btn btn-outline" id="sheet-ej-cancel">Cancelar</button>
+        <button type="submit" class="btn">Guardar</button>
+      </div>
+    </form>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#sheet-ej-nombre')?.focus();
+    content.querySelector('#sheet-ej-cancel')?.addEventListener('click', closeSheet);
+    content.querySelector('#sheet-form-nuevo-ej')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nombre = content.querySelector('#sheet-ej-nombre')?.value.trim() || '';
+      const grupo = content.querySelector('#sheet-ej-grupo')?.value || 'General';
+      if (!nombre) return;
+
+      try {
+        await peticionAPI('ejercicios.php', 'POST', {
+          accion: 'crear',
+          nombre,
+          grupo_muscular: grupo
+        });
+        closeSheet();
+        mostrarToast(`"${nombre}" añadido`, 'success');
+        await cargarEjercicios();
+      } catch (err) {
+        mostrarToast(err.message, 'error');
+      }
+    });
+  });
+}
+
+function abrirSheetGestionJSON() {
+  if (AppState.esModoLectura()) return;
+
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Gestión de Datos (JSON)</h3>
+    <p class="muted" style="margin-bottom: 14px;">Importa ejercicios y rutinas desde un archivo .JSON o carga el Pack Base inicial.</p>
+    <div class="ej-detail-actions">
+      <button type="button" class="btn btn-outline" id="sheet-json-subir">📂 Subir archivo .JSON</button>
+      <button type="button" class="btn" id="sheet-json-pack">⚡ Cargar Pack Base</button>
+      <button type="button" class="btn btn-danger" id="sheet-json-limpiar">🗑️ Eliminar todos los ejercicios y rutinas</button>
+    </div>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#sheet-json-subir')?.addEventListener('click', () => {
+      closeSheet();
+      document.getElementById('jsonFileInput')?.click();
+    });
+
+    content.querySelector('#sheet-json-pack')?.addEventListener('click', async () => {
+      if (!confirm('¿Cargar el pack de ejercicios y rutinas Torso/Pierna (3 series por ejercicio)?')) return;
+      try {
+        await enviarJSONImportacion(PLANTILLA_BASE);
+        closeSheet();
+      } catch (err) {
+        mostrarToast('Error al cargar plantilla: ' + err.message, 'error');
+      }
+    });
+
+    content.querySelector('#sheet-json-limpiar')?.addEventListener('click', async () => {
+      if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
+      try {
+        const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
+        closeSheet();
+        mostrarToast(data.mensaje || 'Datos eliminados correctamente.', 'info');
+        await cargarEjercicios();
+        await cargarRutinas();
+      } catch (err) {
+        mostrarToast('Error al limpiar: ' + err.message, 'error');
+      }
+    });
+  });
+}
+
 export async function cargarEjercicios() {
   const targetId = AppState.obtenerTargetId();
-  const respuesta = await peticionAPI(`ejercicios.php?usuario_id=${targetId}`);
-  ejerciciosCache = Array.isArray(respuesta) ? respuesta : [];
+  const [resEj, resCsv] = await Promise.allSettled([
+    peticionAPI(`ejercicios.php?usuario_id=${targetId}`),
+    peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`)
+  ]);
+
+  ejerciciosCache = resEj.status === 'fulfilled' && Array.isArray(resEj.value) ? resEj.value : [];
+  const filasCsv = resCsv.status === 'fulfilled' && Array.isArray(resCsv.value) ? resCsv.value : [];
+  ultimasMarcasPorNombre = construirMapaUltimasMarcas(filasCsv);
+
   const soloLectura = AppState.esModoLectura();
+  sincronizarBotonesLectura(soloLectura);
 
-  sincronizarVisibilidadFormulario(soloLectura);
-
-  const selectAsignar = document.getElementById('asig-ejercicio');
   const selectGrafico = document.getElementById('filtro-ejercicio-grafico');
-
-  if (!ejerciciosCache.length) {
-    if (selectAsignar) selectAsignar.innerHTML = `<option value="">Crea un ejercicio primero</option>`;
-    if (selectGrafico) selectGrafico.innerHTML = `<option value="">Sin ejercicios</option>`;
-  } else {
-    const opcionesHTML = ejerciciosCache
-      .map(ej => `<option value="${escaparHTML(ej.id)}">${escaparHTML(ej.nombre)} (${escaparHTML(ej.grupo_muscular)})</option>`)
-      .join('');
-    if (selectAsignar) selectAsignar.innerHTML = opcionesHTML;
-    if (selectGrafico) selectGrafico.innerHTML = opcionesHTML;
+  if (selectGrafico) {
+    if (!ejerciciosCache.length) {
+      selectGrafico.innerHTML = `<option value="">Sin ejercicios</option>`;
+    } else {
+      const prevVal = selectGrafico.value;
+      selectGrafico.innerHTML = ejerciciosCache
+        .map(ej => `<option value="${escaparHTML(ej.id)}">${escaparHTML(ej.nombre)} (${escaparHTML(ej.grupo_muscular)})</option>`)
+        .join('');
+      if (prevVal && ejerciciosCache.some(e => String(e.id) === String(prevVal))) {
+        selectGrafico.value = prevVal;
+      }
+    }
   }
 
   renderizarFiltrosGrupo();
@@ -284,15 +459,24 @@ export async function cargarEjercicios() {
 
 async function enviarJSONImportacion(contenidoJSON) {
   const data = await peticionAPI('importar.php', 'POST', contenidoJSON);
-  alert(data.mensaje || '¡Ejercicios y rutinas importados con éxito!');
+  mostrarToast(data.mensaje || '¡Ejercicios y rutinas importados con éxito!', 'success');
   await cargarEjercicios();
   await cargarRutinas();
 }
 
 export function initEjercicios() {
-  document.getElementById('buscar-ejercicio')?.addEventListener('input', (e) => {
+  const inputBuscar = document.getElementById('buscar-ejercicio');
+
+  inputBuscar?.addEventListener('input', (e) => {
     filtroTexto = e.target.value;
     renderizarListaEjercicios();
+  });
+
+  document.getElementById('btn-clear-ex-search')?.addEventListener('click', () => {
+    if (inputBuscar) inputBuscar.value = '';
+    filtroTexto = '';
+    renderizarListaEjercicios();
+    inputBuscar?.focus();
   });
 
   document.getElementById('filtros-grupo-ejercicios')?.addEventListener('click', (e) => {
@@ -303,74 +487,27 @@ export function initEjercicios() {
     renderizarListaEjercicios();
   });
 
-  document.getElementById('btn-toggle-nuevo-ejercicio')?.addEventListener('click', () => {
-    if (AppState.esModoLectura()) return;
-    mostrarFormularioNuevo = !mostrarFormularioNuevo;
-    sincronizarVisibilidadFormulario(false);
-    if (mostrarFormularioNuevo) {
-      document.getElementById('ej-nombre')?.focus();
-    }
+  document.getElementById('btn-toggle-ex-view')?.addEventListener('click', () => {
+    vistaAgrupada = !vistaAgrupada;
+    renderizarListaEjercicios();
   });
 
-  document.getElementById('btn-cerrar-nuevo-ejercicio')?.addEventListener('click', () => {
-    mostrarFormularioNuevo = false;
-    sincronizarVisibilidadFormulario(AppState.esModoLectura());
-  });
+  document.getElementById('btn-toggle-nuevo-ejercicio')?.addEventListener('click', abrirSheetNuevoEjercicio);
+  document.getElementById('btn-import-json-ex')?.addEventListener('click', abrirSheetGestionJSON);
 
-  document.getElementById('lista-ejercicios')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-del-ej]');
-    if (btn) {
-      if (AppState.esModoLectura()) return;
-      try {
-        await peticionAPI('ejercicios.php', 'POST', {
-          accion: 'eliminar',
-          id: btn.dataset.delEj
-        });
-        await cargarEjercicios();
-        await cargarRutinas();
-      } catch (err) {
-        alert('No se pudo borrar el ejercicio: ' + err.message);
-      }
+  document.getElementById('lista-ejercicios')?.addEventListener('click', (e) => {
+    const folderBtn = e.target.closest('[data-toggle-ej-grupo]');
+    if (folderBtn) {
+      const grupo = folderBtn.dataset.toggleEjGrupo;
+      const abierto = folderBtn.getAttribute('aria-expanded') === 'true';
+      gruposExpandidos[grupo] = !abierto;
+      renderizarListaEjercicios();
       return;
     }
 
     const card = e.target.closest('[data-ej-card]');
     if (card) {
       abrirDetalleEjercicioSheet(card.dataset.ejCard);
-    }
-  });
-
-  document.getElementById('btn-limpiar-todo')?.addEventListener('click', async () => {
-    if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
-
-    try {
-      const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
-      alert(data.mensaje || 'Datos eliminados correctamente.');
-      await cargarEjercicios();
-      await cargarRutinas();
-    } catch (err) {
-      alert('Error al limpiar: ' + err.message);
-    }
-  });
-
-  document.getElementById('btn-crear-ejercicio')?.addEventListener('click', async () => {
-    const inputNombre = document.getElementById('ej-nombre');
-    const selectGrupo = document.getElementById('ej-grupo');
-    const nombre = inputNombre.value.trim();
-
-    if (!nombre) return;
-
-    try {
-      await peticionAPI('ejercicios.php', 'POST', {
-        accion: 'crear',
-        nombre,
-        grupo_muscular: selectGrupo.value
-      });
-      inputNombre.value = '';
-      mostrarFormularioNuevo = false;
-      await cargarEjercicios();
-    } catch (err) {
-      alert(err.message);
     }
   });
 
@@ -386,7 +523,7 @@ export function initEjercicios() {
       try {
         contenidoJSON = JSON.parse(event.target.result);
       } catch (err) {
-        alert('El archivo no es un JSON válido: ' + err.message);
+        mostrarToast('El archivo no es un JSON válido: ' + err.message, 'error');
         input.value = '';
         return;
       }
@@ -394,26 +531,21 @@ export function initEjercicios() {
       try {
         await enviarJSONImportacion(contenidoJSON);
       } catch (err) {
-        alert('Error al importar JSON: ' + err.message);
+        mostrarToast('Error al importar JSON: ' + err.message, 'error');
       } finally {
         input.value = '';
       }
     };
 
     reader.onerror = function () {
-      alert('No se pudo leer el archivo.');
+      mostrarToast('No se pudo leer el archivo.', 'error');
       input.value = '';
     };
 
     reader.readAsText(file);
   });
 
-  document.getElementById('btn-cargar-plantilla')?.addEventListener('click', async () => {
-    if (!confirm('¿Cargar el pack de ejercicios y rutinas Torso/Pierna (3 series por ejercicio)?')) return;
-    try {
-      await enviarJSONImportacion(PLANTILLA_BASE);
-    } catch (err) {
-      alert('Error al cargar plantilla: ' + err.message);
-    }
+  window.addEventListener('gym:entreno-guardado', () => {
+    cargarEjercicios();
   });
 }

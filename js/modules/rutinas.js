@@ -40,7 +40,6 @@ const DIAS_ORDEN = [1, 2, 3, 4, 5, 6, 7];
 let rutinasCache = [];
 let diaSeleccionado = obtenerDiaHoyISO();
 let rutinasHechasSemana = {};
-let mostrarFormNuevaRutina = false;
 
 function obtenerDiaHoyISO() {
   const dia = new Date().getDay();
@@ -101,23 +100,10 @@ function estaHorarioModificado(rutinas, movimientos) {
   });
 }
 
-function sincronizarFormulariosRutinas(soloLectura) {
-  if (soloLectura) mostrarFormNuevaRutina = false;
-
-  const cardCrear = document.getElementById('card-crear-rutina');
-  const cardAsignar = document.getElementById('card-asignar-ejercicio');
+function sincronizarBotonNuevaRutina(soloLectura) {
   const btnToggle = document.getElementById('btn-toggle-nueva-rutina');
-  const abrirPorDefecto = !soloLectura && !rutinasCache.length;
-
-  if (cardCrear) {
-    cardCrear.classList.toggle('hidden', soloLectura || (!mostrarFormNuevaRutina && !abrirPorDefecto));
-  }
-  if (cardAsignar) {
-    cardAsignar.classList.toggle('hidden', soloLectura);
-  }
   if (btnToggle) {
     btnToggle.classList.toggle('hidden', soloLectura);
-    btnToggle.setAttribute('aria-expanded', String(!soloLectura && (mostrarFormNuevaRutina || abrirPorDefecto)));
   }
 }
 
@@ -171,7 +157,10 @@ function renderizarSemanaFlexible() {
   const diaHoy = obtenerDiaHoyISO();
 
   const etiquetaHoy = document.getElementById('etiqueta-hoy');
-  if (etiquetaHoy) etiquetaHoy.textContent = `Hoy: ${DIAS_NOMBRES[diaHoy]}`;
+  if (etiquetaHoy) {
+    const fechaCorta = new Date().toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+    etiquetaHoy.textContent = `Hoy es ${DIAS_NOMBRES[diaHoy]} • ${fechaCorta}`;
+  }
 
   const btnRestaurar = document.getElementById('btn-restaurar-horario');
   if (btnRestaurar) {
@@ -230,14 +219,14 @@ function renderizarSemanaFlexible() {
     }
     if (tituloEl) tituloEl.textContent = rutDia.nombre;
     if (descEl) {
-      const detalleEj = `${totalEj} ${totalEj === 1 ? 'ej.' : 'ej.'} • ${totalSeries} series`;
+      const detalleEj = `${totalEj} ej. • ${totalSeries} series`;
       descEl.textContent = fueMovida
         ? `${detalleEj} • Base: ${DIAS_NOMBRES[rutDia.dia_semana]}`
         : `${detalleEj} • Toca empezar para registrar tus series`;
     }
     if (btnIniciar) {
       btnIniciar.dataset.diaBase = String(rutDia.dia_semana);
-      btnIniciar.textContent = soloLectura ? 'Ver Rutina del Día' : `▶ Iniciar ${rutDia.nombre}`;
+      btnIniciar.textContent = soloLectura ? 'Ver Rutina del Día' : `▶ Empezar ahora`;
     }
     if (accionesExtra) {
       accionesExtra.classList.remove('hidden');
@@ -262,7 +251,7 @@ function renderizarSemanaFlexible() {
     if (descEl) {
       descEl.textContent = rutinasCache.length
         ? '¿Quieres adelantar o recuperar una sesión pendiente?'
-        : 'Crea tu primera rutina abajo o carga el Pack Base en Ejercicios.';
+        : 'Crea tu primera rutina arriba con "+ Rutina" o carga el Pack Base en Ejercicios.';
     }
 
     if (pendiente) {
@@ -297,21 +286,18 @@ function renderizarListaRutinas() {
   const targetId = AppState.obtenerTargetId();
   const soloLectura = AppState.esModoLectura();
   const movimientos = obtenerMovimientosSemana(targetId);
-  const selectRutina = document.getElementById('asig-rutina');
   const contenedor = document.getElementById('lista-rutinas');
+  if (!contenedor) return;
 
   if (!rutinasCache.length) {
     const mensajeVacio = soloLectura
       ? 'Este usuario aún no tiene rutinas.'
-      : 'Aún no tienes rutinas';
-    if (selectRutina) selectRutina.innerHTML = `<option value="">Crea un día de rutina primero</option>`;
-    if (contenedor) {
-      contenedor.innerHTML = `
-        <div class="card rutinas-estado rutinas-estado-span">
-          <p class="muted">${mensajeVacio}</p>
-        </div>
-      `;
-    }
+      : 'Aún no tienes rutinas. Toca "+ Rutina" arriba para crear la primera.';
+    contenedor.innerHTML = `
+      <div class="card rutinas-estado rutinas-estado-span">
+        <p class="muted">${mensajeVacio}</p>
+      </div>
+    `;
     return;
   }
 
@@ -320,21 +306,15 @@ function renderizarListaRutinas() {
     return diff !== 0 ? diff : Number(a.id) - Number(b.id);
   });
 
-  if (selectRutina) {
-    selectRutina.innerHTML = ordenadas.map(r => {
-      const diaEfectivo = obtenerDiaEfectivo(r, movimientos);
-      return `<option value="${escaparHTML(r.id)}">${escaparHTML(DIAS_NOMBRES[diaEfectivo])} • ${escaparHTML(r.nombre)}</option>`;
-    }).join('');
-  }
-
-  if (!contenedor) return;
-
   contenedor.innerHTML = ordenadas.map(r => {
     const diaEfectivo = obtenerDiaEfectivo(r, movimientos);
     const fueMovida = Number(r.dia_semana) !== diaEfectivo;
     const hecha = !!rutinasHechasSemana[String(r.id)];
     const totalEj = (r.ejercicios || []).length;
     const totalSeries = (r.ejercicios || []).reduce((acc, e) => acc + (Number(e.series_objetivo) || 3), 0);
+    const subtituloCuerpo = fueMovida
+      ? `Base: ${DIAS_NOMBRES[r.dia_semana]}`
+      : `${DIAS_NOMBRES[diaEfectivo]}`;
 
     return `
       <div class="routine-grid-card">
@@ -347,7 +327,7 @@ function renderizarListaRutinas() {
 
         <button type="button" class="routine-grid-body" data-accion-rutina="preview" data-rutina-id="${escaparHTML(r.id)}">
           <h4 class="routine-grid-title">${escaparHTML(r.nombre)}</h4>
-          <p class="muted routine-grid-sub">${fueMovida ? `Base: ${escaparHTML(DIAS_CORTOS[r.dia_semana])}` : escapaResumen(totalEj, totalSeries)}</p>
+          <p class="muted routine-grid-sub">${escaparHTML(subtituloCuerpo)}</p>
         </button>
 
         <div class="routine-grid-footer">
@@ -361,12 +341,57 @@ function renderizarListaRutinas() {
   }).join('');
 }
 
-function escapaResumen(totalEj, totalSeries) {
-  return totalEj ? `${totalEj} ${totalEj === 1 ? 'ejercicio' : 'ejercicios'} • ${totalSeries}s` : 'Sin ejercicios';
-}
+function abrirCrearRutinaSheet() {
+  if (AppState.esModoLectura()) return;
 
-function cerrarModalRutina() {
-  document.getElementById('modal-rutina-accion')?.classList.add('hidden');
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Nueva Rutina</h3>
+    <form id="sheet-form-crear-rutina" class="gt-sheet-form">
+      <div class="gt-field">
+        <label class="muted" for="sheet-rut-nombre">Nombre de la rutina</label>
+        <input id="sheet-rut-nombre" type="text" required maxlength="60" placeholder="Ej: Torso A / Pierna A" />
+      </div>
+      <div class="gt-field">
+        <label class="muted" for="sheet-rut-dia">Día programado</label>
+        <select id="sheet-rut-dia">
+          ${DIAS_ORDEN.map(d => `<option value="${d}"${d === diaSeleccionado ? ' selected' : ''}>${DIAS_NOMBRES[d]}</option>`).join('')}
+        </select>
+      </div>
+      <div class="gt-sheet-actions">
+        <button type="button" class="btn btn-outline" id="sheet-rut-cancel">Cancelar</button>
+        <button type="submit" class="btn">Crear y añadir ej.</button>
+      </div>
+    </form>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#sheet-rut-nombre')?.focus();
+    content.querySelector('#sheet-rut-cancel')?.addEventListener('click', closeSheet);
+    content.querySelector('#sheet-form-crear-rutina')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nombre = content.querySelector('#sheet-rut-nombre')?.value.trim() || '';
+      const dia = Number(content.querySelector('#sheet-rut-dia')?.value || 1);
+      if (!nombre) return;
+
+      try {
+        const nueva = await peticionAPI('rutinas.php', 'POST', {
+          accion: 'crear_rutina',
+          nombre,
+          dia_semana: dia
+        });
+        diaSeleccionado = dia;
+        mostrarToast('Rutina creada', 'success');
+        await cargarRutinas();
+        if (nueva?.id) {
+          abrirEditarRutinaSheet(nueva.id);
+        } else {
+          closeSheet();
+        }
+      } catch (err) {
+        mostrarToast(err.message, 'error');
+      }
+    });
+  });
 }
 
 function abrirPreviewRutinaSheet(rutinaId) {
@@ -677,7 +702,6 @@ function moverRutinaADia(rutinaId, nuevoDia) {
 
   guardarMovimientosSemana(targetId, movimientos);
   diaSeleccionado = diaNum;
-  cerrarModalRutina();
   renderizarSemanaFlexible();
   renderizarListaRutinas();
   mostrarToast(`${r.nombre} movida al ${DIAS_NOMBRES[diaNum]}`, 'success');
@@ -709,13 +733,13 @@ export async function cargarRutinas() {
     const rutinas = await peticionAPI(`rutinas.php?usuario_id=${targetId}`);
     rutinasCache = Array.isArray(rutinas) ? rutinas : [];
 
-    sincronizarFormulariosRutinas(soloLectura);
+    sincronizarBotonNuevaRutina(soloLectura);
     await cargarRutinasHechasSemana(targetId, rutinasCache);
     renderizarSemanaFlexible();
     renderizarListaRutinas();
   } catch (err) {
     rutinasCache = [];
-    sincronizarFormulariosRutinas(soloLectura);
+    sincronizarBotonNuevaRutina(soloLectura);
     renderizarSemanaFlexible();
     if (contenedor) {
       contenedor.innerHTML = `
@@ -753,24 +777,7 @@ export function initRutinas() {
     }
   });
 
-  document.getElementById('btn-toggle-nueva-rutina')?.addEventListener('click', () => {
-    if (AppState.esModoLectura()) return;
-    mostrarFormNuevaRutina = !mostrarFormNuevaRutina;
-    sincronizarFormulariosRutinas(false);
-    if (mostrarFormNuevaRutina) {
-      document.getElementById('rutina-nombre')?.focus();
-    }
-  });
-
-  document.getElementById('btn-cerrar-nueva-rutina')?.addEventListener('click', () => {
-    mostrarFormNuevaRutina = false;
-    sincronizarFormulariosRutinas(AppState.esModoLectura());
-  });
-
-  document.getElementById('btn-cerrar-modal-rutina')?.addEventListener('click', cerrarModalRutina);
-  document.getElementById('modal-rutina-accion')?.addEventListener('click', (e) => {
-    if (e.target.id === 'modal-rutina-accion') cerrarModalRutina();
-  });
+  document.getElementById('btn-toggle-nueva-rutina')?.addEventListener('click', abrirCrearRutinaSheet);
 
   document.getElementById('lista-rutinas')?.addEventListener('click', async (e) => {
     const btnAccion = e.target.closest('[data-accion-rutina]');
@@ -785,50 +792,6 @@ export function initRutinas() {
       abrirMoverDiaSheet(btnAccion.dataset.rutinaId);
     } else if (accion === 'entrenar') {
       await cargarEntrenoDelDia(Number(btnAccion.dataset.diaBase));
-    }
-  });
-
-  document.getElementById('btn-crear-rutina').addEventListener('click', async () => {
-    const inputNombre = document.getElementById('rutina-nombre');
-    const selectDia = document.getElementById('rutina-dia');
-    const nombre = inputNombre.value.trim();
-
-    if (!nombre) return;
-
-    try {
-      await peticionAPI('rutinas.php', 'POST', {
-        accion: 'crear_rutina',
-        nombre,
-        dia_semana: selectDia.value
-      });
-      inputNombre.value = '';
-      mostrarFormNuevaRutina = false;
-      diaSeleccionado = Number(selectDia.value) || diaSeleccionado;
-      mostrarToast('Rutina creada', 'success');
-      await cargarRutinas();
-    } catch (err) {
-      alert(err.message);
-    }
-  });
-
-  document.getElementById('btn-asignar-ejercicio').addEventListener('click', async () => {
-    const rutinaId = document.getElementById('asig-rutina').value;
-    const ejercicioId = document.getElementById('asig-ejercicio').value;
-    const series = document.getElementById('asig-series').value || 3;
-
-    if (!rutinaId || !ejercicioId) return;
-
-    try {
-      await peticionAPI('rutinas.php', 'POST', {
-        accion: 'asignar_ejercicio',
-        rutina_id: rutinaId,
-        ejercicio_id: ejercicioId,
-        series_objetivo: series
-      });
-      mostrarToast('Ejercicio asignado', 'success');
-      await cargarRutinas();
-    } catch (err) {
-      alert(err.message);
     }
   });
 

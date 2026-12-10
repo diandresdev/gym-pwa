@@ -130,12 +130,6 @@ function configurarBottomSheet() {
 
 function activarSeccion(destino) {
   const secciones = ['entrenar', 'historial', 'ejercicios', 'perfil'];
-  const titulos = {
-    entrenar: 'Entreno',
-    historial: 'Historial',
-    ejercicios: 'Ejercicios',
-    perfil: 'Perfil'
-  };
 
   if (!secciones.includes(destino)) return;
   seccionActiva = destino;
@@ -148,11 +142,6 @@ function activarSeccion(destino) {
     const el = document.getElementById(`sec-${sec}`);
     if (el) el.classList.toggle('hidden', sec !== destino);
   });
-
-  const headerTitulo = document.getElementById('header-titulo');
-  if (headerTitulo && titulos[destino]) {
-    headerTitulo.textContent = titulos[destino];
-  }
 
   if (destino === 'historial') {
     actualizarGrafico();
@@ -180,18 +169,11 @@ function configurarProteccionNavegacion() {
   asegurarSentinelHistorial();
 
   window.addEventListener('popstate', () => {
-    const modalRutina = document.getElementById('modal-rutina-accion');
     const cabeceraEntreno = document.getElementById('cabecera-entreno-fija');
     const appVisible = !document.getElementById('app-view')?.classList.contains('hidden');
 
     if (estaSheetAbierto()) {
       goBackSheet();
-      asegurarSentinelHistorial();
-      return;
-    }
-
-    if (modalRutina && !modalRutina.classList.contains('hidden')) {
-      document.getElementById('btn-cerrar-modal-rutina')?.click();
       asegurarSentinelHistorial();
       return;
     }
