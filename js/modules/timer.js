@@ -1,9 +1,37 @@
 let intervaloTimer = null;
 let tiempoFinMs = 0;
-let duracionTotalMs = 120000;
+let duracionTotalMs = 90000;
 let timerMinimizado = false;
 let wakeLock = null;
 let audioCtx = null;
+let descansoDefaultSec = 90;
+let sonidoDescanso = true;
+let vibracionDescanso = true;
+
+export function establecerPreferenciasTimer({
+  descansoDefaultSec: nuevoDescanso,
+  sonidoDescanso: nuevoSonido,
+  vibracionDescanso: nuevaVibracion
+} = {}) {
+  const descNum = Number(nuevoDescanso);
+  if ([60, 90, 120, 180].includes(descNum)) {
+    descansoDefaultSec = descNum;
+  }
+  if (typeof nuevoSonido === 'boolean') {
+    sonidoDescanso = nuevoSonido;
+  }
+  if (typeof nuevaVibracion === 'boolean') {
+    vibracionDescanso = nuevaVibracion;
+  }
+}
+
+export function obtenerPreferenciasTimer() {
+  return {
+    descansoDefaultSec,
+    sonidoDescanso,
+    vibracionDescanso
+  };
+}
 
 // Mantiene la pantalla del celular encendida durante el entrenamiento
 export async function activarPantallaEncendida() {
@@ -39,27 +67,29 @@ function obtenerAudioContext() {
 
 // Genera una alarma limpia sin necesitar archivos MP3 externos
 function emitirAlarmaFinDescanso() {
-  if ('vibrate' in navigator) {
+  if (vibracionDescanso && 'vibrate' in navigator) {
     navigator.vibrate([300, 120, 300]);
   }
 
-  try {
-    const ctx = obtenerAudioContext();
-    if (ctx) {
-      [0, 0.25].forEach(offset => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
-        gain.gain.setValueAtTime(0.25, ctx.currentTime + offset);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + offset);
-        osc.stop(ctx.currentTime + offset + 0.18);
-      });
-    }
-  } catch (_) {}
+  if (sonidoDescanso) {
+    try {
+      const ctx = obtenerAudioContext();
+      if (ctx) {
+        [0, 0.25].forEach(offset => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + offset);
+          osc.stop(ctx.currentTime + offset + 0.18);
+        });
+      }
+    } catch (_) {}
+  }
 
   if ('Notification' in window && Notification.permission === 'granted') {
     const opciones = { body: 'Es hora de tu siguiente serie.' };
@@ -144,11 +174,14 @@ export function ajustarCronometro(deltaSegundos) {
   actualizarCronometro();
 }
 
-export function iniciarCronometro(segundos = 120) {
+export function iniciarCronometro(segundos = null) {
   detenerCronometro();
   obtenerAudioContext();
 
-  duracionTotalMs = Math.max(1000, segundos * 1000);
+  const segsFinal = (segundos === null || segundos === undefined || Number.isNaN(Number(segundos)))
+    ? descansoDefaultSec
+    : Number(segundos);
+  duracionTotalMs = Math.max(1000, segsFinal * 1000);
   tiempoFinMs = Date.now() + duracionTotalMs;
   timerMinimizado = false;
   renderizarVisibilidadCronometro();

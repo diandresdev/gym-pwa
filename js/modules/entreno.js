@@ -8,13 +8,18 @@ import {
   estaCronometroActivo,
   expandirCronometro,
   activarPantallaEncendida,
-  liberarPantallaEncendida
+  liberarPantallaEncendida,
+  obtenerPreferenciasTimer
 } from './timer.js';
 
 const LIMITE_90_MIN_MS = 90 * 60 * 1000;
 let estadoEntrenoVivo = null;
 let intervaloTranscurrido = null;
 let sesionMinimizada = false;
+
+export function hayEntrenoActivo() {
+  return Boolean(estadoEntrenoVivo && !AppState.esModoLectura());
+}
 
 function esNumeroNoNegativo(valor) {
   const txt = String(valor ?? '').trim();
@@ -487,8 +492,8 @@ function renderizarSeriesEnVivo() {
         if ('vibrate' in navigator) {
           navigator.vibrate(40);
         }
-        const segs = estadoEntrenoVivo.ejercicios[ejIdx].descanso_segundos || 120;
-        iniciarCronometro(segs);
+        const { descansoDefaultSec } = obtenerPreferenciasTimer();
+        iniciarCronometro(descansoDefaultSec);
       }
     });
   });
@@ -567,7 +572,8 @@ export function initEntreno() {
     if (estaCronometroActivo()) {
       expandirCronometro();
     } else {
-      iniciarCronometro(120);
+      const { descansoDefaultSec } = obtenerPreferenciasTimer();
+      iniciarCronometro(descansoDefaultSec);
     }
   });
   document.getElementById('btn-cancelar-entreno')?.addEventListener('click', cancelarEntrenoActivo);

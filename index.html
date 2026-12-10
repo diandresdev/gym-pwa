@@ -2,14 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f1115" />
   <title>Gym Track PWA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json" crossorigin="use-credentials" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 </head>
 <body>
@@ -367,28 +367,114 @@
         </div>
       </section>
 
-      <!-- SECCIÓN 4: PERFIL, CUENTA Y COMPARTIR -->
+      <!-- SECCIÓN 4: PERFIL v2, PREFERENCIAS, CUENTA Y COMPARTIR -->
       <section id="sec-perfil" class="hidden">
-        <div class="card">
-          <div class="perfil-cuenta-row">
-            <div>
-              <h3 id="saludo-usuario">Hola</h3>
-              <p class="muted">Cuenta activa y perfiles compartidos</p>
-            </div>
-            <button type="button" id="btn-salir" class="btn btn-danger btn-sm">Cerrar sesión</button>
+        <!-- Aviso de solo lectura cuando se visualiza un perfil compartido -->
+        <div id="perfil-badge-lectura" class="card perfil-lectura-banner hidden">
+          <div>
+            <strong>Modo lectura activo</strong>
+            <p class="muted">Estás viendo el perfil compartido de otro usuario.</p>
           </div>
+          <button type="button" id="btn-volver-mi-cuenta" class="btn btn-outline btn-sm">Mi cuenta</button>
+        </div>
+
+        <!-- Cabecera estilo perfil -->
+        <div class="card perfil-hero-card">
+          <div class="perfil-hero-top">
+            <div id="perfil-avatar" class="perfil-avatar" aria-hidden="true">G</div>
+            <div class="perfil-hero-info">
+              <h3 id="saludo-usuario">Hola</h3>
+              <p id="perfil-correo" class="muted perfil-correo"></p>
+              <p id="perfil-desde" class="muted perfil-desde"></p>
+            </div>
+          </div>
+
+          <div id="perfil-stats" class="perfil-stats-grid">
+            <div class="perfil-stat-item"><strong>0</strong><span>Entrenos</span></div>
+            <div class="perfil-stat-item"><strong>0</strong><span>Volumen kg</span></div>
+            <div class="perfil-stat-item"><strong>0</strong><span>Racha días</span></div>
+            <div class="perfil-stat-item"><strong>0</strong><span>Récords</span></div>
+          </div>
+
+          <button type="button" id="btn-editar-perfil" class="btn btn-outline perfil-edit-btn">Editar perfil</button>
+        </div>
+
+        <!-- Mis datos -->
+        <div class="perfil-bloque">
+          <h3 class="bloque-titulo perfil-subtitulo">Mis datos</h3>
+          <div id="perfil-mis-datos" class="perfil-datos-grid"></div>
+        </div>
+
+        <!-- Preferencias -->
+        <div id="card-perfil-preferencias" class="card perfil-pref-card">
+          <h3>Preferencias</h3>
+          <div class="perfil-pref-grupo">
+            <p class="perfil-pref-label">Descanso por defecto</p>
+            <p class="muted perfil-pref-desc">Tiempo inicial del temporizador entre series</p>
+            <div id="pref-descanso-btns" class="perfil-rest-grid" role="group" aria-label="Descanso por defecto"></div>
+          </div>
+          <div id="pref-toggles" class="perfil-toggles-list"></div>
+        </div>
+
+        <!-- Cuenta -->
+        <div id="card-perfil-cuenta" class="card perfil-cuenta-card">
+          <button type="button" id="btn-cambiar-password" class="perfil-list-row">
+            <span>
+              <strong>Cambiar contraseña</strong>
+              <span class="muted">Valida tu clave actual y actualízala</span>
+            </span>
+            <span class="perfil-row-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" id="btn-salir" class="perfil-list-row perfil-list-row-danger">
+            <span>
+              <strong>Cerrar sesión</strong>
+              <span class="muted">Salir o cambiar de cuenta</span>
+            </span>
+            <span class="perfil-row-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+
+        <!-- Perfiles compartidos -->
+        <div class="card">
+          <h3>Perfiles compartidos</h3>
+          <p class="muted" style="margin-top: 4px; margin-bottom: 10px;">Cambia de cuenta visible o gestiona quién comparte su progreso contigo.</p>
           <label class="muted" for="selector-perfil">Perfil visible</label>
           <select id="selector-perfil">
             <option value="propio">Mi cuenta</option>
           </select>
+
+          <div class="perfil-compartir-invite">
+            <input type="email" id="compartir-correo" placeholder="Correo de la otra persona" aria-label="Correo para invitar" />
+            <button type="button" id="btn-invitar" class="btn btn-sm">Invitar</button>
+          </div>
+
+          <div id="lista-solicitudes" class="perfil-compartir-bloque"></div>
+          <div id="lista-compartidos-activos" class="perfil-compartir-bloque"></div>
         </div>
 
-        <div class="card">
-          <h3>Modo Compartido</h3>
-          <p class="muted" style="margin-bottom: 8px;">Autoriza a otro usuario por correo para ver tu progreso.</p>
-          <input type="email" id="compartir-correo" placeholder="Correo de la otra persona" />
-          <button type="button" id="btn-invitar" class="btn">Enviar Invitación</button>
-          <div id="lista-solicitudes" style="margin-top: 14px;"></div>
+        <!-- Datos y respaldo -->
+        <div id="card-datos-respaldo" class="card">
+          <h3>Datos y respaldo</h3>
+          <p class="muted" style="margin-top: 4px; margin-bottom: 12px;">Exporta tu historial a CSV o importa rutinas/ejercicios en JSON.</p>
+          <div class="perfil-backup-grid">
+            <button type="button" id="btn-perfil-exportar-csv" class="btn btn-outline">📥 Exportar CSV</button>
+            <button type="button" id="btn-perfil-importar-json" class="btn btn-outline">📂 Importar JSON</button>
+          </div>
+        </div>
+
+        <!-- Modo desarrollador (opcional) -->
+        <div id="perfil-dev-row" class="perfil-dev-row">
+          <div>
+            <strong>Modo desarrollador</strong>
+            <p class="muted">Estado de sesión, preferencias y esquema</p>
+          </div>
+          <button type="button" id="btn-toggle-dev-mode" class="gt-switch" role="switch" aria-checked="false" aria-label="Activar modo desarrollador">
+            <span class="gt-switch-thumb"></span>
+          </button>
+        </div>
+        <div id="perfil-dev-panel" class="card perfil-dev-panel hidden">
+          <h4>Diagnóstico técnico</h4>
+          <div id="perfil-dev-info" class="perfil-dev-info"></div>
         </div>
       </section>
     </div>
@@ -454,6 +540,21 @@
       <span>Perfil</span>
     </button>
   </nav>
+
+  <!-- BOTTOM SHEET REUTILIZABLE -->
+  <div id="gt-sheet-backdrop" class="gt-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Panel de opciones">
+    <div id="gt-sheet" class="gt-sheet">
+      <div class="gt-sheet-topbar">
+        <button type="button" id="gt-sheet-back" class="gt-sheet-back hidden">‹ Volver</button>
+        <span class="gt-sheet-handle" aria-hidden="true"></span>
+        <button type="button" id="gt-sheet-close" class="gt-sheet-close" aria-label="Cerrar panel">✕</button>
+      </div>
+      <div id="gt-sheet-content" class="gt-sheet-content"></div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIONES TOAST -->
+  <div id="gt-toast-container" class="gt-toast-container" aria-live="polite"></div>
 
   <script type="module" src="js/main.js"></script>
 </body>
