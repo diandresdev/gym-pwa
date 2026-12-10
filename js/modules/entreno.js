@@ -17,7 +17,7 @@ import {
   abrirSheetAnadirEjercicio,
   abrirSheetOpcionesEjercicioEntreno
 } from './entreno-ui.js';
-import { mostrarToast } from '../main.js';
+import { openSheet, closeSheet, mostrarToast } from '../main.js';
 
 const LIMITE_90_MIN_MS = 90 * 60 * 1000;
 let estadoEntrenoVivo = null;
@@ -220,20 +220,33 @@ export async function verificarEntrenoPendiente() {
   }
 }
 
-export async function cancelarEntrenoActivo() {
-  if (!confirm('¿Salir del entrenamiento actual? Se descartarán las series no guardadas.')) return;
+export function cancelarEntrenoActivo() {
+  if (!estadoEntrenoVivo) return;
 
-  Storage.limpiarEntrenoTemporal(AppState.usuario.id);
-  estadoEntrenoVivo = null;
-  sesionMinimizada = false;
-  detenerRelojEntreno();
-  detenerCronometro();
-  await liberarPantallaEncendida();
+  openSheet(`
+    <h3 id="gt-sheet-title" class="gt-sheet-title">¿Descartar entrenamiento?</h3>
+    <p class="muted" style="margin-bottom: 16px;">Se perderán las series no guardadas de esta sesión.</p>
+    <div class="gt-sheet-actions">
+      <button type="button" class="btn btn-outline" id="discard-seguir">Seguir</button>
+      <button type="button" class="btn btn-danger" id="discard-confirmar">Sí, descartar</button>
+    </div>
+  `, (content) => {
+    content.querySelector('#discard-seguir')?.addEventListener('click', closeSheet);
+    content.querySelector('#discard-confirmar')?.addEventListener('click', async () => {
+      closeSheet();
+      Storage.limpiarEntrenoTemporal(AppState.usuario.id);
+      estadoEntrenoVivo = null;
+      sesionMinimizada = false;
+      detenerRelojEntreno();
+      detenerCronometro();
+      await liberarPantallaEncendida();
 
-  document.getElementById('contenedor-series-vivo').innerHTML = '';
-  actualizarInterfazEstado(false);
-  mostrarToast('Entrenamiento descartado', 'info');
-  window.dispatchEvent(new CustomEvent('gym:entreno-cancelado'));
+      document.getElementById('contenedor-series-vivo').innerHTML = '';
+      actualizarInterfazEstado(false);
+      mostrarToast('Entrenamiento descartado', 'info');
+      window.dispatchEvent(new CustomEvent('gym:entreno-cancelado'));
+    });
+  });
 }
 
 export async function cargarEntrenoDelDia(diaBaseOverride = null) {
@@ -391,7 +404,7 @@ async function finalizarYGuardarEntreno() {
     mostrarToast(res.mensaje || '¡Entrenamiento guardado!', 'success');
     window.dispatchEvent(new CustomEvent('gym:entreno-guardado'));
   } catch (err) {
-    alert(err.message + ' — Tus series siguen a salvo en la memoria del teléfono.');
+    mostrarToast(`${err.message} — Tus series siguen a salvo en el teléfono.`, 'error');
   }
 }
 

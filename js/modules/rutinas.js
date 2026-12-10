@@ -36,6 +36,29 @@ const DIAS_LETRAS = {
 };
 
 const DIAS_ORDEN = [1, 2, 3, 4, 5, 6, 7];
+const ROTACION_ACENTOS = ['blue', 'emerald', 'amber', 'violet', 'indigo'];
+
+export function obtenerColorAcentoRutina(nombre, idx = 0) {
+  const norm = String(nombre || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+
+  if (norm.includes('pierna')) return 'emerald';
+  if (norm.includes('torso a') || norm === 'torso') return 'indigo';
+  if (norm.includes('torso b')) return 'amber';
+  if (norm.includes('full')) return 'violet';
+
+  if (typeof idx === 'number' && idx >= 0) {
+    return ROTACION_ACENTOS[idx % ROTACION_ACENTOS.length];
+  }
+  let hash = 0;
+  for (let i = 0; i < norm.length; i++) {
+    hash = (hash * 31 + norm.charCodeAt(i)) >>> 0;
+  }
+  return ROTACION_ACENTOS[hash % ROTACION_ACENTOS.length];
+}
 
 let rutinasCache = [];
 let diaSeleccionado = obtenerDiaHoyISO();
@@ -271,9 +294,10 @@ function renderizarSemanaFlexible() {
     const enfoque = obtenerDescripcionRutina(rutDia, targetId);
 
     if (cardDia) {
-      cardDia.classList.remove('is-rest');
+      cardDia.classList.remove('is-rest', 'rutina-accent-blue', 'rutina-accent-indigo', 'rutina-accent-emerald', 'rutina-accent-amber', 'rutina-accent-violet');
       cardDia.classList.toggle('is-done', hecha);
       cardDia.classList.toggle('is-planned', !hecha);
+      cardDia.classList.add(`rutina-accent-${obtenerColorAcentoRutina(nombreVis)}`);
     }
     if (subEl) {
       subEl.classList.remove('is-rest');
@@ -302,7 +326,7 @@ function renderizarSemanaFlexible() {
     const pendiente = buscarRutinaPendienteAntes(diaSeleccionado, movimientos);
 
     if (cardDia) {
-      cardDia.classList.remove('is-done', 'is-planned');
+      cardDia.classList.remove('is-done', 'is-planned', 'rutina-accent-blue', 'rutina-accent-indigo', 'rutina-accent-emerald', 'rutina-accent-amber', 'rutina-accent-violet');
       cardDia.classList.add('is-rest');
     }
     if (subEl) {
@@ -361,7 +385,7 @@ function renderizarListaRutinas() {
     return diff !== 0 ? diff : Number(a.id) - Number(b.id);
   });
 
-  contenedor.innerHTML = ordenadas.map(r => {
+  contenedor.innerHTML = ordenadas.map((r, idx) => {
     const diaEfectivo = obtenerDiaEfectivo(r, movimientos);
     const fueMovida = Number(r.dia_semana) !== diaEfectivo;
     const hecha = !!rutinasHechasSemana[String(r.id)];
@@ -369,15 +393,16 @@ function renderizarListaRutinas() {
     const totalSeries = (r.ejercicios || []).reduce((acc, e) => acc + (Number(e.series_objetivo) || 3), 0);
     const nombreVis = obtenerNombreVisibleRutina(r, targetId);
     const enfoque = obtenerDescripcionRutina(r, targetId);
+    const acento = obtenerColorAcentoRutina(nombreVis, idx);
     const subtituloCuerpo = fueMovida
       ? `Movida (base: ${DIAS_CORTOS[r.dia_semana]})`
       : enfoque;
 
     return `
-      <div class="routine-grid-card">
+      <div class="routine-grid-card rutina-accent-${acento}">
         <div class="routine-grid-top">
-          <span class="badge ${hecha ? 'badge-success' : ''}">
-            ${escaparHTML(DIAS_CORTOS[diaEfectivo].toUpperCase())}${hecha ? ' ✓' : ''}
+          <span class="badge routine-day-badge${hecha ? ' badge-success' : ''}">
+            ${escaparHTML(DIAS_CORTOS[diaEfectivo])}${hecha ? ' ✓' : ''}
           </span>
           <button type="button" class="routine-dots-btn" data-accion-rutina="opciones" data-rutina-id="${escaparHTML(r.id)}" aria-label="Opciones de ${escaparHTML(nombreVis)}">•••</button>
         </div>

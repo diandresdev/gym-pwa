@@ -1,9 +1,87 @@
 :root {
   --border-subtle: rgba(255, 255, 255, 0.07);
+  --routine-accent: #60a5fa;
+  --routine-accent-soft: rgba(59, 130, 246, 0.16);
+  --routine-accent-border: rgba(59, 130, 246, 0.30);
+  --routine-accent-grad: rgba(37, 99, 235, 0.22);
 }
 
 [data-theme="light"] {
   --border-subtle: rgba(15, 23, 42, 0.08);
+  --routine-accent: #2563eb;
+  --routine-accent-soft: rgba(37, 99, 235, 0.12);
+  --routine-accent-border: rgba(37, 99, 235, 0.24);
+  --routine-accent-grad: rgba(37, 99, 235, 0.12);
+}
+
+.rutina-accent-blue {
+  --routine-accent: #60a5fa;
+  --routine-accent-soft: rgba(59, 130, 246, 0.16);
+  --routine-accent-border: rgba(59, 130, 246, 0.30);
+  --routine-accent-grad: rgba(37, 99, 235, 0.22);
+}
+
+.rutina-accent-indigo {
+  --routine-accent: #818cf8;
+  --routine-accent-soft: rgba(99, 102, 241, 0.16);
+  --routine-accent-border: rgba(99, 102, 241, 0.30);
+  --routine-accent-grad: rgba(79, 70, 229, 0.22);
+}
+
+.rutina-accent-emerald {
+  --routine-accent: #34d399;
+  --routine-accent-soft: rgba(16, 185, 129, 0.16);
+  --routine-accent-border: rgba(16, 185, 129, 0.30);
+  --routine-accent-grad: rgba(5, 150, 105, 0.22);
+}
+
+.rutina-accent-amber {
+  --routine-accent: #fbbf24;
+  --routine-accent-soft: rgba(245, 158, 11, 0.16);
+  --routine-accent-border: rgba(245, 158, 11, 0.30);
+  --routine-accent-grad: rgba(217, 119, 6, 0.22);
+}
+
+.rutina-accent-violet {
+  --routine-accent: #a78bfa;
+  --routine-accent-soft: rgba(139, 92, 246, 0.16);
+  --routine-accent-border: rgba(139, 92, 246, 0.30);
+  --routine-accent-grad: rgba(124, 58, 237, 0.22);
+}
+
+[data-theme="light"] .rutina-accent-blue {
+  --routine-accent: #2563eb;
+  --routine-accent-soft: rgba(37, 99, 235, 0.12);
+  --routine-accent-border: rgba(37, 99, 235, 0.24);
+  --routine-accent-grad: rgba(37, 99, 235, 0.12);
+}
+
+[data-theme="light"] .rutina-accent-indigo {
+  --routine-accent: #4f46e5;
+  --routine-accent-soft: rgba(79, 70, 229, 0.12);
+  --routine-accent-border: rgba(79, 70, 229, 0.24);
+  --routine-accent-grad: rgba(79, 70, 229, 0.12);
+}
+
+[data-theme="light"] .rutina-accent-emerald {
+  --routine-accent: #059669;
+  --routine-accent-soft: rgba(5, 150, 105, 0.12);
+  --routine-accent-border: rgba(5, 150, 105, 0.24);
+  --routine-accent-grad: rgba(5, 150, 105, 0.12);
+}
+
+[data-theme="light"] .rutina-accent-amber {
+  --routine-accent: #b45309;
+  --routine-accent-soft: rgba(217, 119, 6, 0.13);
+  --routine-accent-border: rgba(217, 119, 6, 0.26);
+  --routine-accent-grad: rgba(217, 119, 6, 0.12);
+}
+
+[data-theme="light"] .rutina-accent-violet {
+  --routine-accent: #6d28d9;
+  --routine-accent-soft: rgba(109, 40, 217, 0.12);
+  --routine-accent-border: rgba(109, 40, 217, 0.24);
+  --routine-accent-grad: rgba(109, 40, 217, 0.12);
 }
 
 body {
@@ -121,15 +199,15 @@ body {
   border: 1px solid var(--border-subtle);
   border-radius: 24px;
   padding: 20px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   box-shadow: var(--shadow-subtle);
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .card h3 {
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 800;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .list-group {
@@ -1074,16 +1152,16 @@ input:focus, select:focus {
 
 .stat-box {
   background: var(--input-bg);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 12px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 14px 10px;
   text-align: center;
 }
 
 .stat-box strong {
   display: block;
-  font-size: 1.38rem;
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   margin-top: 2px;
@@ -1272,6 +1350,49 @@ input:focus, select:focus {
   color: var(--accent-text);
 }
 
+.chart-select-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.chart-card-header-v4 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.chart-metric-sub {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.chart-best-big {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--success);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-sessions-pill {
+  background: var(--input-bg);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
 .chart-card-header {
   display: flex;
   align-items: center;
@@ -1282,7 +1403,7 @@ input:focus, select:focus {
 
 .chart-card-header h3 {
   margin-bottom: 0;
-  font-size: 0.96rem;
+  font-size: 1.05rem;
 }
 
 .badge-pr {
@@ -1486,13 +1607,13 @@ input:focus, select:focus {
 }
 
 .rutinas-en-entreno {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 .bloque-titulo {
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   font-weight: 800;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   color: var(--text);
 }
 
@@ -1611,7 +1732,7 @@ input:focus, select:focus {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: 24px;
-  padding: 20px;
+  padding: 22px 20px;
   box-shadow: var(--shadow-subtle);
 }
 
@@ -1623,21 +1744,22 @@ input:focus, select:focus {
 }
 
 .selected-day-sub {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   margin: 0 0 4px;
+  color: var(--routine-accent, var(--accent));
 }
 
 .selected-day-top h3 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 900;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .selected-day-desc {
-  margin: 6px 0 16px;
-  font-size: 0.84rem;
+  margin: 6px 0 18px;
+  font-size: 0.9375rem;
 }
 
 .badge-success {
@@ -2695,19 +2817,19 @@ select,
 }
 
 .selected-day-card.is-planned {
-  border-color: var(--accent-glow);
-  background: linear-gradient(155deg, var(--accent-soft) 0%, var(--surface-alt) 100%);
+  border-color: var(--routine-accent-border, var(--accent-glow));
+  background: linear-gradient(155deg, var(--routine-accent-grad, var(--accent-soft)) 0%, var(--surface) 78%);
 }
 
 .selected-day-card.is-done {
   border-color: var(--success-border);
-  background: linear-gradient(155deg, var(--success-soft) 0%, var(--surface-alt) 100%);
+  background: linear-gradient(155deg, var(--success-soft) 0%, var(--surface) 78%);
 }
 
 .rutinas-grid-2x2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .rutinas-estado-span {
@@ -2716,14 +2838,26 @@ select,
 
 .routine-grid-card {
   background: var(--surface);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--routine-accent-border, var(--border-subtle));
   border-radius: 24px;
-  padding: 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   box-shadow: var(--shadow-subtle);
+}
+
+.routine-day-badge {
+  background: var(--routine-accent-soft, var(--accent-soft));
+  color: var(--routine-accent, var(--accent));
+  border: 1px solid var(--routine-accent-border, transparent);
+}
+
+.routine-day-badge.badge-success {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: var(--success-border);
 }
 
 .routine-grid-top {
@@ -2762,7 +2896,7 @@ select,
 }
 
 .routine-grid-title {
-  font-size: 0.98rem;
+  font-size: 1.08rem;
   font-weight: 800;
   color: var(--text);
   line-height: 1.25;
@@ -2772,8 +2906,8 @@ select,
 }
 
 .routine-grid-sub {
-  font-size: 0.75rem;
-  margin-top: 3px;
+  font-size: 0.8125rem;
+  margin-top: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2784,12 +2918,12 @@ select,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .routine-grid-meta {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -3510,34 +3644,53 @@ select,
 .hist-folders-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .hist-folder-card {
-  background: var(--input-bg);
-  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  border: 1px solid var(--routine-accent-border, var(--border-subtle));
   border-radius: 24px;
-  padding: 16px;
+  padding: 18px;
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 112px;
+  gap: 14px;
+  min-height: 124px;
+  box-shadow: var(--shadow-subtle);
   transition: border-color 0.16s ease, transform 0.14s ease;
 }
 
 .hist-folder-card:hover,
 .hist-folder-card:active {
-  border-color: var(--accent);
+  border-color: var(--routine-accent, var(--accent));
 }
 
 .hist-folder-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+}
+
+.hist-folder-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--routine-accent-soft, var(--accent-soft));
+  color: var(--routine-accent, var(--accent));
+  border: 1px solid var(--routine-accent-border, transparent);
+  flex-shrink: 0;
+}
+
+.hist-folder-icon-box svg {
+  width: 20px;
+  height: 20px;
 }
 
 .hist-folder-icon {
@@ -3546,7 +3699,7 @@ select,
 
 .hist-folder-meta strong {
   display: block;
-  font-size: 0.94rem;
+  font-size: 1.05rem;
   font-weight: 800;
   color: var(--text);
   overflow: hidden;
@@ -3555,7 +3708,8 @@ select,
 }
 
 .hist-folder-meta .muted {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  margin-top: 2px;
 }
 
 .hist-breadcrumb {
@@ -3563,11 +3717,11 @@ select,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 12px;
-  margin-bottom: 10px;
-  border-radius: var(--radius-input);
-  background: var(--input-bg);
-  border: 1px solid var(--border);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--routine-accent-border, var(--border-subtle));
 }
 
 .hist-back-btn {
@@ -3575,8 +3729,8 @@ select,
   padding: 0 8px 0 0;
   border: none;
   background: transparent;
-  color: var(--accent);
-  font-size: 0.88rem;
+  color: var(--routine-accent, var(--accent));
+  font-size: 0.9rem;
   font-weight: 800;
   cursor: pointer;
 }
@@ -3905,21 +4059,21 @@ select,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 .view-title {
-  font-size: 1.85rem;
+  font-size: 1.95rem;
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
 .view-sub {
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   font-weight: 600;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
 .view-header-actions {
@@ -3971,8 +4125,8 @@ select,
 .week-wrap-block {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 16px;
+  margin-bottom: 22px;
 }
 
 .week-strip-card {
@@ -3990,19 +4144,31 @@ select,
 }
 
 .hist-stats-bar {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .hist-stats-bar .stat-box strong {
   display: block;
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: 1.55rem;
+  font-weight: 900;
   line-height: 1.15;
   margin-bottom: 4px;
 }
 
 .hist-stats-bar .stat-box span {
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+}
+
+#stat-sesiones {
+  color: var(--text);
+}
+
+#stat-volumen {
+  color: var(--success);
+}
+
+#stat-semana {
+  color: var(--accent);
 }
 
 #sec-ejercicios .search-input-wrap {
@@ -4208,7 +4374,16 @@ select,
 /* =========================================================
    PULIDO 1:1: AUTH RECUPERAR, VER EJERCICIOS COMPACTO Y EDITOR
    ========================================================= */
+#auth-view {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 20px;
+}
+
 .auth-card {
+  padding: 24px;
   border-radius: 24px;
   border: 1px solid var(--border-subtle);
 }
@@ -4338,16 +4513,16 @@ select,
    ========================================================= */
 @media (max-width: 480px) {
   .card {
-    padding: 16px 14px;
+    padding: 20px 18px;
   }
 
   .list-header,
   .list-item {
-    padding: 13px 16px;
+    padding: 14px 16px;
   }
 
   #contenedor-series-vivo .card {
-    padding: 16px 12px;
+    padding: 18px 14px;
   }
 
   .serie-row {
@@ -4373,6 +4548,9 @@ select,
   }
 
   .card,
+  .selected-day-card,
+  .routine-grid-card,
+  .hist-session-row,
   .btn,
   .btn-borrar-text,
   .btn-icon-remove,

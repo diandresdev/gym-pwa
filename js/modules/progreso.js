@@ -1,7 +1,8 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { escaparHTML } from '../core/utils.js';
-import { openSheet, closeSheet } from '../main.js';
+import { obtenerColorAcentoRutina } from './rutinas.js';
+import { openSheet, closeSheet, mostrarToast } from '../main.js';
 
 let instanciaGrafico = null;
 let metricaActual = 'peso_maximo';
@@ -13,9 +14,9 @@ let sesionesCache = [];
 let csvDetalleCache = { targetId: null, filas: null };
 
 const METRICAS_CONFIG = {
-  peso_maximo: { label: 'Peso Máximo (kg)', prPrefix: 'PR' },
-  volumen: { label: 'Volumen Sesión (kg)', prPrefix: 'Mejor vol.' },
-  e1rm: { label: '1RM Estimado (kg)', prPrefix: 'Mejor 1RM' }
+  peso_maximo: { label: 'Peso Máximo (kg)', subtitle: 'Mejor peso (PR)' },
+  volumen: { label: 'Volumen Sesión (kg)', subtitle: 'Mejor volumen en sesión' },
+  e1rm: { label: '1RM Estimado (kg)', subtitle: 'Mejor 1RM estimado' }
 };
 
 function obtenerFechaLima(fecha = new Date()) {
@@ -258,7 +259,7 @@ function renderizarFilaSesion(ses, mostrarTagRutina) {
     <button type="button" class="hist-session-row" data-hist-sesion="${escaparHTML(ses.sesion_key)}">
       <div class="hist-session-left">
         <div class="hist-day-badge">
-          <strong>${escaparHTML(ins.dia)}</strong>
+          <strong>${escaparHTML(Number(ins.dia) || ins.dia)}</strong>
           <span>${escaparHTML(ins.mes)}</span>
         </div>
         <div class="hist-session-info">
@@ -266,7 +267,7 @@ function renderizarFilaSesion(ses, mostrarTagRutina) {
             <strong>${escaparHTML(meta)}</strong>
             ${mostrarTagRutina ? `<span class="badge">${escaparHTML(ses.rutina_nombre)}</span>` : ''}
           </div>
-          <span class="muted">${ses.totalSeries} ${ses.totalSeries === 1 ? 'serie' : 'series'} • ${ses.ejercicios.length} ej.</span>
+          <span class="muted">${ses.totalSeries} ${ses.totalSeries === 1 ? 'serie registrada' : 'series registradas'}</span>
         </div>
       </div>
       <div class="hist-session-right">
@@ -316,14 +317,17 @@ function renderizarCarpetasHistorial() {
       const nombres = Object.keys(porRutina);
       contenedor.innerHTML = `
         <div class="hist-folders-grid">
-          ${nombres.map(nombre => {
+          ${nombres.map((nombre, idx) => {
             const lista = porRutina[nombre];
             const ultima = lista[0];
+            const acento = obtenerColorAcentoRutina(nombre, idx);
             return `
-              <button type="button" class="hist-folder-card" data-open-rutina-folder="${escaparHTML(nombre)}">
+              <button type="button" class="hist-folder-card rutina-accent-${acento}" data-open-rutina-folder="${escaparHTML(nombre)}">
                 <div class="hist-folder-top">
-                  <span class="hist-folder-icon" aria-hidden="true">📁</span>
-                  <span class="badge">${lista.length} ses.</span>
+                  <span class="hist-folder-icon-box" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 21a3 3 0 003-3v-4.5a3 3 0 00-3-3h-15a3 3 0 00-3 3V18a3 3 0 003 3h15zM1.5 10.146V6a3 3 0 013-3h5.379a2.25 2.25 0 011.59.659l2.122 2.121c.14.141.331.22.53.22H19.5a3 3 0 013 3v1.146A4.483 4.483 0 0019.5 9h-15a4.483 4.483 0 00-3 1.146z"/></svg>
+                  </span>
+                  <span class="badge routine-day-badge">${lista.length} ses.</span>
                 </div>
                 <div class="hist-folder-meta">
                   <strong>${escaparHTML(nombre)}</strong>
@@ -338,6 +342,7 @@ function renderizarCarpetasHistorial() {
     }
 
     const listaRut = porRutina[rutinaCarpetaAbierta];
+    const acentoAbierto = obtenerColorAcentoRutina(rutinaCarpetaAbierta);
     const porMes = {};
     const ordenMeses = [];
     listaRut.forEach(s => {
@@ -350,11 +355,11 @@ function renderizarCarpetasHistorial() {
     });
 
     contenedor.innerHTML = `
-      <div class="hist-breadcrumb">
+      <div class="hist-breadcrumb rutina-accent-${acentoAbierto}">
         <button type="button" class="hist-back-btn" data-hist-back="1">‹ Carpetas</button>
         <div class="hist-breadcrumb-right">
           <strong>${escaparHTML(rutinaCarpetaAbierta)}</strong>
-          <span class="badge">${listaRut.length}</span>
+          <span class="badge routine-day-badge">${listaRut.length}</span>
         </div>
       </div>
       <div class="hist-accordion-list">
@@ -628,11 +633,10 @@ async function renderizarGraficoProgreso() {
   if (!select || !canvas) return;
 
   const ejercicioId = select.value;
-  const nombreEj = select.options[select.selectedIndex]?.textContent?.replace(/\s*\([^)]*\)\s*$/, '') || 'Ejercicio';
   const meta = METRICAS_CONFIG[metricaActual] || METRICAS_CONFIG.peso_maximo;
 
   if (tituloEl) {
-    tituloEl.textContent = `${nombreEj} — ${meta.label}`;
+    tituloEl.textContent = meta.subtitle;
   }
 
   const mostrarVacio = (mensaje) => {
@@ -679,7 +683,7 @@ async function renderizarGraficoProgreso() {
     const mejor = Math.max(...valores);
 
     if (countEl) countEl.textContent = `${puntos.length} ${puntos.length === 1 ? 'sesión' : 'sesiones'}`;
-    if (badgePrEl) badgePrEl.textContent = `${meta.prPrefix}: ${mejor} kg`;
+    if (badgePrEl) badgePrEl.textContent = `${mejor.toLocaleString('es-PE')} kg`;
     if (estadoVacio) estadoVacio.classList.add('hidden');
 
     if (typeof window.Chart !== 'undefined') {
@@ -775,7 +779,7 @@ async function exportarHistorialCSV() {
     const filas = await obtenerFilasCSVUsuario(targetId);
 
     if (!filas.length) {
-      alert('Aún no hay series registradas para exportar.');
+      mostrarToast('Aún no hay series registradas para exportar.', 'info');
       return;
     }
 
@@ -805,7 +809,7 @@ async function exportarHistorialCSV() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   } catch (err) {
-    alert(err.message);
+    mostrarToast(err.message, 'error');
   }
 }
 

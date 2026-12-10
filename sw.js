@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v2.4'; // Incrementado tras pulido de proporciones, radios y sheets compactos
+const CACHE_NAME = 'gym-track-v3.0-prod'; // Cierre de Meta 5 y auditoría final para producción
 const ASSETS = [
   '/',
   '/index.html',

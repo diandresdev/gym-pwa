@@ -399,27 +399,49 @@ function abrirSheetGestionJSON() {
       document.getElementById('jsonFileInput')?.click();
     });
 
-    content.querySelector('#sheet-json-pack')?.addEventListener('click', async () => {
-      if (!confirm('¿Cargar el pack de ejercicios y rutinas Torso/Pierna (3 series por ejercicio)?')) return;
-      try {
-        await enviarJSONImportacion(PLANTILLA_BASE);
-        closeSheet();
-      } catch (err) {
-        mostrarToast('Error al cargar plantilla: ' + err.message, 'error');
-      }
+    content.querySelector('#sheet-json-pack')?.addEventListener('click', () => {
+      openSheet(`
+        <h3 id="gt-sheet-title" class="gt-sheet-title">¿Cargar Pack Base?</h3>
+        <p class="muted" style="margin-bottom: 16px;">Se añadirán los ejercicios y rutinas Torso/Pierna (3 series por ejercicio) sin duplicar los existentes.</p>
+        <div class="gt-sheet-actions">
+          <button type="button" class="btn btn-outline" id="pack-cancelar">Cancelar</button>
+          <button type="button" class="btn" id="pack-confirmar">Cargar Pack</button>
+        </div>
+      `, (subContent) => {
+        subContent.querySelector('#pack-cancelar')?.addEventListener('click', closeSheet);
+        subContent.querySelector('#pack-confirmar')?.addEventListener('click', async () => {
+          try {
+            await enviarJSONImportacion(PLANTILLA_BASE);
+            closeSheet();
+          } catch (err) {
+            mostrarToast('Error al cargar plantilla: ' + err.message, 'error');
+          }
+        });
+      });
     });
 
-    content.querySelector('#sheet-json-limpiar')?.addEventListener('click', async () => {
-      if (!confirm('⚠️ ¿Estás seguro de eliminar TODOS tus ejercicios y rutinas? Esta acción no se puede deshacer.')) return;
-      try {
-        const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
-        closeSheet();
-        mostrarToast(data.mensaje || 'Datos eliminados correctamente.', 'info');
-        await cargarEjercicios();
-        await cargarRutinas();
-      } catch (err) {
-        mostrarToast('Error al limpiar: ' + err.message, 'error');
-      }
+    content.querySelector('#sheet-json-limpiar')?.addEventListener('click', () => {
+      openSheet(`
+        <h3 id="gt-sheet-title" class="gt-sheet-title">¿Eliminar todo?</h3>
+        <p class="muted" style="margin-bottom: 16px;">Se eliminarán TODOS tus ejercicios y rutinas. Esta acción no se puede deshacer.</p>
+        <div class="gt-sheet-actions">
+          <button type="button" class="btn btn-outline" id="limpiar-cancelar">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="limpiar-confirmar">Sí, eliminar</button>
+        </div>
+      `, (subContent) => {
+        subContent.querySelector('#limpiar-cancelar')?.addEventListener('click', closeSheet);
+        subContent.querySelector('#limpiar-confirmar')?.addEventListener('click', async () => {
+          try {
+            const data = await peticionAPI('importar.php', 'POST', { accion: 'limpiar_todo' });
+            closeSheet();
+            mostrarToast(data.mensaje || 'Datos eliminados correctamente.', 'info');
+            await cargarEjercicios();
+            await cargarRutinas();
+          } catch (err) {
+            mostrarToast('Error al limpiar: ' + err.message, 'error');
+          }
+        });
+      });
     });
   });
 }

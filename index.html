@@ -15,7 +15,7 @@
 <body>
   <div class="container">
     <!-- VISTA DE ACCESO -->
-    <div id="auth-view" style="margin-top: 24px;">
+    <div id="auth-view">
       <div class="auth-brand">
         <div class="auth-logo-box" aria-hidden="true">
           <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -168,7 +168,7 @@
 
         <div id="panel-historial-graficas" class="hidden">
           <div class="card">
-            <h3>Seleccionar Ejercicio</h3>
+            <label class="muted chart-select-label" for="filtro-ejercicio-grafico">Ejercicio</label>
             <select id="filtro-ejercicio-grafico"></select>
             <div class="metric-tabs" role="group" aria-label="Métrica del gráfico">
               <button type="button" class="metric-btn active" data-metrica-grafico="peso_maximo" aria-pressed="true">Peso Máx</button>
@@ -178,12 +178,12 @@
           </div>
 
           <div class="card">
-            <div class="chart-card-header">
+            <div class="chart-card-header chart-card-header-v4">
               <div>
-                <h3 id="titulo-grafico-progreso">Evolución</h3>
-                <span id="chart-sessions-count" class="muted" style="font-size: 0.78rem;">0 sesiones</span>
+                <p id="titulo-grafico-progreso" class="muted chart-metric-sub">Mejor peso (PR)</p>
+                <strong id="badge-pr-grafico" class="chart-best-big">--</strong>
               </div>
-              <span id="badge-pr-grafico" class="badge badge-pr">PR: --</span>
+              <span id="chart-sessions-count" class="chart-sessions-pill">0 sesiones</span>
             </div>
             <div class="chart-wrap">
               <canvas id="grafico-pesos" height="210"></canvas>

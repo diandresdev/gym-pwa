@@ -12,8 +12,9 @@
 body {
   background-color: var(--bg-outer);
   color: var(--text);
+  font-size: 0.9375rem;
   min-height: 100vh;
-  line-height: 1.45;
+  line-height: 1.5;
   overscroll-behavior-y: none;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -23,11 +24,15 @@ body {
   max-width: 448px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 18px 16px 96px;
+  padding: 20px 20px 104px;
   background-color: var(--bg);
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+}
+
+.container:has(#auth-view:not(.hidden)) {
+  padding: 0;
 }
 
 ::-webkit-scrollbar {
@@ -56,11 +61,11 @@ h1 {
 }
 
 h2 {
-  font-size: 1.25rem;
+  font-size: 1.35rem;
 }
 
 h3 {
-  font-size: 1.05rem;
+  font-size: 1.1875rem;
 }
 
 section:not(.hidden) {
@@ -80,7 +85,7 @@ section:not(.hidden) {
 
 .muted {
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 
 .hidden {
