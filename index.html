@@ -23,15 +23,14 @@
           </svg>
         </div>
         <h1 style="margin-bottom: 4px;">GymTrack</h1>
-        <p class="muted">Entrenamiento minimalista</p>
+        <p class="muted">Tu entrenamiento simple, rápido y ordenado</p>
       </div>
 
-      <div class="card">
+      <div class="card auth-card">
 
       <div class="tabs">
-        <button type="button" class="tab-btn active" data-tab="login">Entrar</button>
+        <button type="button" class="tab-btn active" data-tab="login">Iniciar Sesión</button>
         <button type="button" class="tab-btn" data-tab="registro">Crear Cuenta</button>
-        <button type="button" class="tab-btn" data-tab="recuperar">Recuperar</button>
       </div>
 
       <p id="auth-mensaje" class="muted" style="margin-bottom: 10px;"></p>
@@ -41,7 +40,10 @@
         <input type="email" id="login-correo" required autocomplete="email" placeholder="tu@correo.com" />
         <label class="muted" for="login-pass">Contraseña</label>
         <input type="password" id="login-pass" required autocomplete="current-password" placeholder="••••••••" />
-        <button type="submit" class="btn">Iniciar Sesión</button>
+        <button type="submit" class="btn">Entrar con mi cuenta</button>
+        <button type="button" id="btn-olvide-password" class="auth-forgot-btn">
+          ¿Olvidaste tu contraseña? Recuperar cuenta
+        </button>
       </form>
 
       <form id="form-registro" class="hidden">
@@ -50,20 +52,11 @@
         <label class="muted" for="reg-correo">Correo electrónico</label>
         <input type="email" id="reg-correo" required autocomplete="email" placeholder="tu@correo.com" />
         <label class="muted" for="reg-pass">Contraseña</label>
-        <input type="password" id="reg-pass" required autocomplete="new-password" placeholder="••••••••" />
+        <input type="password" id="reg-pass" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" />
         <label class="muted" for="reg-secreto">Palabra secreta (para recuperar cuenta)</label>
-        <input type="text" id="reg-secreto" required autocomplete="off" placeholder="Ej: nombre de tu mascota" />
-        <button type="submit" class="btn">Registrarme</button>
-      </form>
-
-      <form id="form-recuperar" class="hidden">
-        <label class="muted" for="rec-correo">Correo registrado</label>
-        <input type="email" id="rec-correo" required autocomplete="email" placeholder="tu@correo.com" />
-        <label class="muted" for="rec-secreto">Palabra secreta</label>
-        <input type="text" id="rec-secreto" required autocomplete="off" placeholder="Tu palabra secreta" />
-        <label class="muted" for="rec-pass">Nueva contraseña</label>
-        <input type="password" id="rec-pass" required autocomplete="new-password" placeholder="Nueva contraseña" />
-        <button type="submit" class="btn">Actualizar Contraseña</button>
+        <input type="text" id="reg-secreto" required minlength="3" autocomplete="off" placeholder="Ej: nombre de tu mascota" />
+        <p class="muted auth-secret-hint">Sirve para recuperar tu cuenta si olvidas la contraseña.</p>
+        <button type="submit" class="btn">Crear mi cuenta</button>
       </form>
       </div>
     </div>

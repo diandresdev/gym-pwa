@@ -40,6 +40,8 @@ const DIAS_ORDEN = [1, 2, 3, 4, 5, 6, 7];
 let rutinasCache = [];
 let diaSeleccionado = obtenerDiaHoyISO();
 let rutinasHechasSemana = {};
+let ultimasMarcasCache = { targetId: null, mapa: null };
+let draftEdicion = null;
 
 function obtenerDiaHoyISO() {
   const dia = new Date().getDay();
@@ -66,6 +68,44 @@ function obtenerInicioSemanaLima() {
 
 function claveSemanaFlexible(targetId) {
   return `gym_semana_flexible_${targetId}`;
+}
+
+function claveMetaRutinas(targetId) {
+  return `gym_rutinas_meta_${targetId}`;
+}
+
+function obtenerMapaMetaRutinas(targetId) {
+  try {
+    const raw = localStorage.getItem(claveMetaRutinas(targetId));
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function guardarMetaRutina(targetId, rutinaId, meta) {
+  const mapa = obtenerMapaMetaRutinas(targetId);
+  if (!meta.nombreAlias && !meta.descripcion) {
+    delete mapa[String(rutinaId)];
+  } else {
+    mapa[String(rutinaId)] = meta;
+  }
+  if (!Object.keys(mapa).length) {
+    localStorage.removeItem(claveMetaRutinas(targetId));
+  } else {
+    localStorage.setItem(claveMetaRutinas(targetId), JSON.stringify(mapa));
+  }
+}
+
+function obtenerNombreVisibleRutina(r, targetId) {
+  const meta = obtenerMapaMetaRutinas(targetId)[String(r.id)];
+  return (meta?.nombreAlias || r.nombre || '').trim();
+}
+
+function obtenerDescripcionRutina(r, targetId) {
+  const meta = obtenerMapaMetaRutinas(targetId)[String(r.id)];
+  return (meta?.descripcion || r.descripcion || '').trim();
 }
 
 function obtenerMovimientosSemana(targetId) {
@@ -140,6 +180,30 @@ async function cargarRutinasHechasSemana(targetId, rutinas) {
   }
 }
 
+async function obtenerUltimasMarcasRutinas(targetId) {
+  if (ultimasMarcasCache.targetId === targetId && ultimasMarcasCache.mapa) {
+    return ultimasMarcasCache.mapa;
+  }
+  try {
+    const filas = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
+    const mapa = {};
+    (Array.isArray(filas) ? filas : []).forEach(row => {
+      const key = String(row.ejercicio || '').trim().toLowerCase();
+      if (!key) return;
+      const fecha = String(row.fecha || '').slice(0, 10);
+      const peso = Number(row.peso) || 0;
+      const reps = Number(row.repeticiones) || 0;
+      if (!mapa[key] || (fecha === mapa[key].fecha && peso * reps > mapa[key].peso * mapa[key].reps)) {
+        mapa[key] = { fecha, peso, reps };
+      }
+    });
+    ultimasMarcasCache = { targetId, mapa };
+    return mapa;
+  } catch {
+    return {};
+  }
+}
+
 function buscarRutinaPendienteAntes(diaObjetivo, movimientos) {
   for (let d = diaObjetivo - 1; d >= 1; d--) {
     const encontrada = rutinasCache.find(r =>
@@ -203,6 +267,8 @@ function renderizarSemanaFlexible() {
     const fueMovida = Number(rutDia.dia_semana) !== diaSeleccionado;
     const totalEj = (rutDia.ejercicios || []).length;
     const totalSeries = (rutDia.ejercicios || []).reduce((acc, e) => acc + (Number(e.series_objetivo) || 3), 0);
+    const nombreVis = obtenerNombreVisibleRutina(rutDia, targetId);
+    const enfoque = obtenerDescripcionRutina(rutDia, targetId);
 
     if (cardDia) {
       cardDia.classList.remove('is-rest');
@@ -214,12 +280,14 @@ function renderizarSemanaFlexible() {
       subEl.classList.toggle('is-done', hecha);
       subEl.textContent = `${esHoySel ? 'Hoy te toca' : nombreDia}${hecha ? ' • Completada ✓' : ''}`;
     }
-    if (tituloEl) tituloEl.textContent = rutDia.nombre;
+    if (tituloEl) tituloEl.textContent = nombreVis;
     if (descEl) {
-      const detalleEj = `${totalEj} ej. • ${totalSeries} series`;
-      descEl.textContent = fueMovida
-        ? `${detalleEj} • Base: ${DIAS_NOMBRES[rutDia.dia_semana]}`
-        : detalleEj;
+      const partes = [];
+      if (enfoque) partes.push(enfoque);
+      partes.push(`${totalEj} ej.`);
+      partes.push(`${totalSeries} series`);
+      if (fueMovida) partes.push(`Base: ${DIAS_CORTOS[rutDia.dia_semana]}`);
+      descEl.textContent = partes.join(' • ');
     }
     if (btnOpciones) {
       btnOpciones.dataset.rutinaId = String(rutDia.id);
@@ -255,11 +323,10 @@ function renderizarSemanaFlexible() {
     }
 
     if (pendiente) {
+      const nombrePend = obtenerNombreVisibleRutina(pendiente, targetId);
       if (btnIniciar) {
         btnIniciar.dataset.diaBase = String(pendiente.dia_semana);
-        btnIniciar.textContent = soloLectura
-          ? 'Ver Rutina'
-          : `▶ Hacer ${pendiente.nombre}`;
+        btnIniciar.textContent = soloLectura ? 'Ver Rutina' : `▶ Hacer ${nombrePend}`;
       }
     } else {
       if (btnIniciar) {
@@ -300,9 +367,11 @@ function renderizarListaRutinas() {
     const hecha = !!rutinasHechasSemana[String(r.id)];
     const totalEj = (r.ejercicios || []).length;
     const totalSeries = (r.ejercicios || []).reduce((acc, e) => acc + (Number(e.series_objetivo) || 3), 0);
+    const nombreVis = obtenerNombreVisibleRutina(r, targetId);
+    const enfoque = obtenerDescripcionRutina(r, targetId);
     const subtituloCuerpo = fueMovida
       ? `Movida (base: ${DIAS_CORTOS[r.dia_semana]})`
-      : (r.descripcion ? String(r.descripcion).trim() : '');
+      : enfoque;
 
     return `
       <div class="routine-grid-card">
@@ -310,17 +379,17 @@ function renderizarListaRutinas() {
           <span class="badge ${hecha ? 'badge-success' : ''}">
             ${escaparHTML(DIAS_CORTOS[diaEfectivo].toUpperCase())}${hecha ? ' ✓' : ''}
           </span>
-          <button type="button" class="routine-dots-btn" data-accion-rutina="opciones" data-rutina-id="${escaparHTML(r.id)}" aria-label="Opciones de ${escaparHTML(r.nombre)}">•••</button>
+          <button type="button" class="routine-dots-btn" data-accion-rutina="opciones" data-rutina-id="${escaparHTML(r.id)}" aria-label="Opciones de ${escaparHTML(nombreVis)}">•••</button>
         </div>
 
         <button type="button" class="routine-grid-body" data-accion-rutina="preview" data-rutina-id="${escaparHTML(r.id)}">
-          <h4 class="routine-grid-title">${escaparHTML(r.nombre)}</h4>
+          <h4 class="routine-grid-title">${escaparHTML(nombreVis)}</h4>
           ${subtituloCuerpo ? `<p class="muted routine-grid-sub">${escaparHTML(subtituloCuerpo)}</p>` : ''}
         </button>
 
         <div class="routine-grid-footer">
           <span class="muted routine-grid-meta">${totalEj} ej • ${totalSeries}s</span>
-          <button type="button" class="routine-play-circle" data-accion-rutina="entrenar" data-dia-base="${escaparHTML(r.dia_semana)}" aria-label="${soloLectura ? 'Ver' : 'Empezar'} ${escaparHTML(r.nombre)}">
+          <button type="button" class="routine-play-circle" data-accion-rutina="entrenar" data-dia-base="${escaparHTML(r.dia_semana)}" aria-label="${soloLectura ? 'Ver' : 'Empezar'} ${escaparHTML(nombreVis)}">
             ▶
           </button>
         </div>
@@ -339,11 +408,17 @@ function abrirCrearRutinaSheet() {
         <label class="muted" for="sheet-rut-nombre">Nombre de la rutina</label>
         <input id="sheet-rut-nombre" type="text" required maxlength="60" placeholder="Ej: Torso A / Pierna A" />
       </div>
-      <div class="gt-field">
-        <label class="muted" for="sheet-rut-dia">Día programado</label>
-        <select id="sheet-rut-dia">
-          ${DIAS_ORDEN.map(d => `<option value="${d}"${d === diaSeleccionado ? ' selected' : ''}>${DIAS_NOMBRES[d]}</option>`).join('')}
-        </select>
+      <div class="pf-grid-2">
+        <div class="gt-field">
+          <label class="muted" for="sheet-rut-desc">Enfoque</label>
+          <input id="sheet-rut-desc" type="text" maxlength="40" placeholder="Ej: Fuerza" />
+        </div>
+        <div class="gt-field">
+          <label class="muted" for="sheet-rut-dia">Día</label>
+          <select id="sheet-rut-dia">
+            ${DIAS_ORDEN.map(d => `<option value="${d}"${d === diaSeleccionado ? ' selected' : ''}>${DIAS_NOMBRES[d]}</option>`).join('')}
+          </select>
+        </div>
       </div>
       <div class="gt-sheet-actions">
         <button type="button" class="btn btn-outline" id="sheet-rut-cancel">Cancelar</button>
@@ -358,6 +433,7 @@ function abrirCrearRutinaSheet() {
     content.querySelector('#sheet-form-crear-rutina')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nombre = content.querySelector('#sheet-rut-nombre')?.value.trim() || '';
+      const descripcion = content.querySelector('#sheet-rut-desc')?.value.trim() || '';
       const dia = Number(content.querySelector('#sheet-rut-dia')?.value || 1);
       if (!nombre) return;
 
@@ -367,6 +443,9 @@ function abrirCrearRutinaSheet() {
           nombre,
           dia_semana: dia
         });
+        if (nueva?.id && descripcion) {
+          guardarMetaRutina(AppState.obtenerTargetId(), nueva.id, { nombreAlias: '', descripcion });
+        }
         diaSeleccionado = dia;
         mostrarToast('Rutina creada', 'success');
         await cargarRutinas();
@@ -382,35 +461,54 @@ function abrirCrearRutinaSheet() {
   });
 }
 
-function abrirPreviewRutinaSheet(rutinaId) {
+async function abrirPreviewRutinaSheet(rutinaId) {
   const r = rutinasCache.find(x => String(x.id) === String(rutinaId));
   if (!r) return;
   const soloLectura = AppState.esModoLectura();
   const targetId = AppState.obtenerTargetId();
   const diaEfectivo = obtenerDiaEfectivo(r, obtenerMovimientosSemana(targetId));
+  const nombreVis = obtenerNombreVisibleRutina(r, targetId);
+  const enfoque = obtenerDescripcionRutina(r, targetId);
   const lista = r.ejercicios || [];
+
+  const renderFilas = (marcasMapa = {}) => {
+    if (!lista.length) {
+      return '<p class="muted" style="text-align: center; padding: 16px 0;">Sin ejercicios en esta rutina.</p>';
+    }
+    return lista.map((e, idx) => {
+      const marca = marcasMapa[String(e.nombre || '').trim().toLowerCase()];
+      const grupo = e.grupo_muscular || 'General';
+      const subLinea = marca
+        ? `${grupo} • Últ: ${marca.peso}×${marca.reps}`
+        : grupo;
+
+      return `
+        <div class="sheet-rutina-ej-item sheet-rutina-ej-compact">
+          <div class="sheet-rutina-ej-left">
+            <strong>${idx + 1}. ${escaparHTML(e.nombre)}</strong>
+            <span class="muted">${escaparHTML(subLinea)}</span>
+          </div>
+          <span class="badge sheet-sets-badge">${escaparHTML(e.series_objetivo)}×</span>
+        </div>
+      `;
+    }).join('');
+  };
+
+  const marcasInicial = ultimasMarcasCache.targetId === targetId && ultimasMarcasCache.mapa
+    ? ultimasMarcasCache.mapa
+    : {};
 
   const html = `
     <div class="sheet-rutina-head">
       <span class="badge">${escaparHTML(DIAS_NOMBRES[diaEfectivo])}</span>
-      <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 4px;">${escaparHTML(r.nombre)}</h3>
-      <p class="muted">${lista.length} ${lista.length === 1 ? 'ejercicio' : 'ejercicios'}</p>
+      <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 2px;">${escaparHTML(nombreVis)}</h3>
+      ${enfoque ? `<p class="muted">${escaparHTML(enfoque)}</p>` : ''}
     </div>
-    <div class="sheet-rutina-ej-list">
-      ${lista.length
-        ? lista.map((e, idx) => `
-          <div class="sheet-rutina-ej-item">
-            <div>
-              <strong>${idx + 1}. ${escaparHTML(e.nombre)}</strong>
-              <span class="muted">${escaparHTML(e.grupo_muscular || 'General')}</span>
-            </div>
-            <span class="badge">${escaparHTML(e.series_objetivo)}×</span>
-          </div>
-        `).join('')
-        : '<p class="muted" style="text-align: center; padding: 16px 0;">Esta rutina aún no tiene ejercicios asignados.</p>'}
+    <div id="sheet-preview-ej-list" class="sheet-rutina-ej-list">
+      ${renderFilas(marcasInicial)}
     </div>
     <button type="button" class="btn" id="sheet-preview-start">
-      ${soloLectura ? 'Ver Rutina' : `▶ Empezar ${escaparHTML(r.nombre)}`}
+      ${soloLectura ? 'Ver Rutina' : `▶ Empezar ${escaparHTML(nombreVis)}`}
     </button>
   `;
 
@@ -420,6 +518,12 @@ function abrirPreviewRutinaSheet(rutinaId) {
       cargarEntrenoDelDia(Number(r.dia_semana));
     });
   });
+
+  if (ultimasMarcasCache.targetId !== targetId || !ultimasMarcasCache.mapa) {
+    const mapa = await obtenerUltimasMarcasRutinas(targetId);
+    const cont = document.getElementById('sheet-preview-ej-list');
+    if (cont) cont.innerHTML = renderFilas(mapa);
+  }
 }
 
 function abrirMoverDiaSheet(rutinaId) {
@@ -428,10 +532,11 @@ function abrirMoverDiaSheet(rutinaId) {
   if (!r) return;
 
   const targetId = AppState.obtenerTargetId();
+  const nombreVis = obtenerNombreVisibleRutina(r, targetId);
   const diaActual = obtenerDiaEfectivo(r, obtenerMovimientosSemana(targetId));
 
   const html = `
-    <h3 id="gt-sheet-title" class="gt-sheet-title">Cambiar día de "${escaparHTML(r.nombre)}"</h3>
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Cambiar día de "${escaparHTML(nombreVis)}"</h3>
     <p class="muted modal-rutina-desc">Elige el día al que quieres mover esta rutina esta semana:</p>
     <div class="modal-dias-grid">
       ${DIAS_ORDEN.map(d => {
@@ -455,83 +560,267 @@ function abrirMoverDiaSheet(rutinaId) {
   });
 }
 
-function abrirEditarRutinaSheet(rutinaId) {
-  if (AppState.esModoLectura()) return;
-  const r = rutinasCache.find(x => String(x.id) === String(rutinaId));
-  if (!r) return;
+function sincronizarCamposDraft(content) {
+  if (!draftEdicion || !content) return;
+  const nEl = content.querySelector('#draft-rut-nombre');
+  const dEl = content.querySelector('#draft-rut-desc');
+  const dayEl = content.querySelector('#draft-rut-day');
+  if (nEl) draftEdicion.nombre = nEl.value;
+  if (dEl) draftEdicion.descripcion = dEl.value;
+  if (dayEl) draftEdicion.dia_semana = Number(dayEl.value) || draftEdicion.dia_semana;
+}
 
+function renderizarDraftEditorSheet({ reemplazarActual = false } = {}) {
+  if (!draftEdicion) return;
   const catalogo = obtenerEjerciciosCache();
-  const lista = r.ejercicios || [];
+
+  const listaHtml = draftEdicion.ejercicios.length
+    ? draftEdicion.ejercicios.map((item, idx) => `
+        <div class="sheet-rutina-ej-item draft-ex-row">
+          <div class="sheet-rutina-ej-left">
+            <strong>${idx + 1}. ${escaparHTML(item.nombre)}</strong>
+            <span class="muted">${escaparHTML(item.grupo_muscular || 'General')}</span>
+          </div>
+          <div class="draft-ex-controls">
+            <button type="button" class="draft-ctrl-btn" data-draft-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Subir" aria-label="Subir ejercicio">↑</button>
+            <button type="button" class="draft-ctrl-btn" data-draft-down="${idx}" ${idx === draftEdicion.ejercicios.length - 1 ? 'disabled' : ''} title="Bajar" aria-label="Bajar ejercicio">↓</button>
+            <button type="button" class="draft-ctrl-btn" data-draft-dec="${idx}" title="Menos series" aria-label="Menos series">-</button>
+            <span class="draft-sets-val">${item.series_objetivo}×</span>
+            <button type="button" class="draft-ctrl-btn" data-draft-inc="${idx}" title="Más series" aria-label="Más series">+</button>
+            <button type="button" class="draft-ctrl-btn draft-ctrl-del" data-draft-del="${idx}" title="Quitar" aria-label="Quitar ejercicio">✕</button>
+          </div>
+        </div>
+      `).join('')
+    : '<p class="muted" style="text-align: center; padding: 14px 0;">Añade ejercicios abajo para esta rutina.</p>';
 
   const opcionesEj = catalogo.length
     ? catalogo.map(ej => `<option value="${escaparHTML(ej.id)}">${escaparHTML(ej.nombre)} (${escaparHTML(ej.grupo_muscular)})</option>`).join('')
     : '<option value="">Crea ejercicios primero en Ejercicios</option>';
 
   const html = `
-    <h3 id="gt-sheet-title" class="gt-sheet-title">Editar "${escaparHTML(r.nombre)}"</h3>
-    <p class="muted" style="margin-bottom: 12px;">Añade o quita ejercicios de esta rutina:</p>
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Editar Rutina</h3>
+    <div class="gt-sheet-form">
+      <div class="gt-field">
+        <label class="muted" for="draft-rut-nombre">Nombre</label>
+        <input id="draft-rut-nombre" type="text" maxlength="60" value="${escaparHTML(draftEdicion.nombre)}" placeholder="Ej. Torso A" />
+      </div>
 
-    <div class="sheet-rutina-ej-list">
-      ${lista.length
-        ? lista.map((e, idx) => `
-          <div class="sheet-rutina-ej-item">
-            <div>
-              <strong>${idx + 1}. ${escaparHTML(e.nombre)}</strong>
-              <span class="muted">${escaparHTML(e.series_objetivo)} series</span>
-            </div>
-            <button type="button" class="btn-icon-remove" data-sheet-quitar="${escaparHTML(e.asignacion_id)}" aria-label="Quitar ${escaparHTML(e.nombre)}">✕</button>
-          </div>
-        `).join('')
-        : '<p class="muted" style="text-align: center; padding: 14px 0;">Sin ejercicios asignados todavía.</p>'}
+      <div class="pf-grid-2">
+        <div class="gt-field">
+          <label class="muted" for="draft-rut-desc">Enfoque</label>
+          <input id="draft-rut-desc" type="text" maxlength="40" value="${escaparHTML(draftEdicion.descripcion)}" placeholder="Ej. Fuerza" />
+        </div>
+        <div class="gt-field">
+          <label class="muted" for="draft-rut-day">Día</label>
+          <select id="draft-rut-day">
+            ${DIAS_ORDEN.map(d => `<option value="${d}"${Number(draftEdicion.dia_semana) === d ? ' selected' : ''}>${DIAS_NOMBRES[d]}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="gt-field">
+        <span class="muted gt-field-label">Ejercicios (${draftEdicion.ejercicios.length})</span>
+        <div class="sheet-rutina-ej-list draft-ej-scroll">${listaHtml}</div>
+      </div>
+
+      <div class="sheet-edit-add-row draft-add-row">
+        <select id="draft-ex-picker">${opcionesEj}</select>
+        <button type="button" class="btn btn-sm" id="draft-add-ex" ${!catalogo.length ? 'disabled' : ''}>+ Añadir</button>
+      </div>
+
+      <div class="draft-footer-actions">
+        <button type="button" class="btn btn-danger draft-btn-eliminar" id="draft-eliminar">Eliminar</button>
+        <button type="button" class="btn" id="draft-guardar">Guardar Rutina</button>
+      </div>
     </div>
-
-    <div class="sheet-edit-add-row">
-      <select id="sheet-edit-ej">${opcionesEj}</select>
-      <input type="number" id="sheet-edit-series" value="3" min="1" max="10" aria-label="Series objetivo" />
-      <button type="button" class="btn btn-sm" id="sheet-edit-agregar" ${!catalogo.length ? 'disabled' : ''}>+ Añadir</button>
-    </div>
-
-    <button type="button" class="btn btn-outline" id="sheet-edit-listo">Listo</button>
   `;
 
-  openSheet(html, (content) => {
-    content.querySelector('#sheet-edit-listo')?.addEventListener('click', closeSheet);
-
-    content.querySelectorAll('[data-sheet-quitar]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        try {
-          await peticionAPI('rutinas.php', 'POST', {
-            accion: 'quitar_ejercicio',
-            asignacion_id: btn.dataset.sheetQuitar
-          });
-          await cargarRutinas();
-          abrirEditarRutinaSheet(r.id);
-        } catch (err) {
-          mostrarToast(err.message, 'error');
+  const mountHandler = (content) => {
+    content.querySelectorAll('[data-draft-up]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sincronizarCamposDraft(content);
+        const i = Number(btn.dataset.draftUp);
+        if (i > 0) {
+          const tmp = draftEdicion.ejercicios[i - 1];
+          draftEdicion.ejercicios[i - 1] = draftEdicion.ejercicios[i];
+          draftEdicion.ejercicios[i] = tmp;
+          renderizarDraftEditorSheet({ reemplazarActual: true });
         }
       });
     });
 
-    content.querySelector('#sheet-edit-agregar')?.addEventListener('click', async () => {
-      const ejId = content.querySelector('#sheet-edit-ej')?.value;
-      const series = content.querySelector('#sheet-edit-series')?.value || 3;
-      if (!ejId) return;
+    content.querySelectorAll('[data-draft-down]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sincronizarCamposDraft(content);
+        const i = Number(btn.dataset.draftDown);
+        if (i < draftEdicion.ejercicios.length - 1) {
+          const tmp = draftEdicion.ejercicios[i + 1];
+          draftEdicion.ejercicios[i + 1] = draftEdicion.ejercicios[i];
+          draftEdicion.ejercicios[i] = tmp;
+          renderizarDraftEditorSheet({ reemplazarActual: true });
+        }
+      });
+    });
 
-      try {
+    content.querySelectorAll('[data-draft-dec]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sincronizarCamposDraft(content);
+        const item = draftEdicion.ejercicios[Number(btn.dataset.draftDec)];
+        if (item && item.series_objetivo > 1) {
+          item.series_objetivo--;
+          renderizarDraftEditorSheet({ reemplazarActual: true });
+        }
+      });
+    });
+
+    content.querySelectorAll('[data-draft-inc]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sincronizarCamposDraft(content);
+        const item = draftEdicion.ejercicios[Number(btn.dataset.draftInc)];
+        if (item && item.series_objetivo < 10) {
+          item.series_objetivo++;
+          renderizarDraftEditorSheet({ reemplazarActual: true });
+        }
+      });
+    });
+
+    content.querySelectorAll('[data-draft-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sincronizarCamposDraft(content);
+        const i = Number(btn.dataset.draftDel);
+        draftEdicion.ejercicios.splice(i, 1);
+        renderizarDraftEditorSheet({ reemplazarActual: true });
+      });
+    });
+
+    content.querySelector('#draft-add-ex')?.addEventListener('click', () => {
+      sincronizarCamposDraft(content);
+      const ejId = content.querySelector('#draft-ex-picker')?.value;
+      const ej = catalogo.find(item => String(item.id) === String(ejId));
+      if (!ej) return;
+      draftEdicion.ejercicios.push({
+        asignacion_id: null,
+        ejercicio_id: Number(ej.id),
+        nombre: ej.nombre,
+        grupo_muscular: ej.grupo_muscular || 'General',
+        series_objetivo: 3
+      });
+      renderizarDraftEditorSheet({ reemplazarActual: true });
+    });
+
+    content.querySelector('#draft-eliminar')?.addEventListener('click', () => {
+      confirmarEliminarRutinaSheet(draftEdicion.id);
+    });
+
+    content.querySelector('#draft-guardar')?.addEventListener('click', async () => {
+      await guardarDraftRutina(content);
+    });
+  };
+
+  if (reemplazarActual) {
+    const content = document.getElementById('gt-sheet-content');
+    if (content) {
+      content.innerHTML = html;
+      mountHandler(content);
+      return;
+    }
+  }
+  openSheet(html, mountHandler);
+}
+
+async function guardarDraftRutina(content) {
+  if (!draftEdicion) return;
+  sincronizarCamposDraft(content);
+
+  const nombre = String(draftEdicion.nombre || '').trim();
+  if (!nombre) {
+    mostrarToast('Escribe un nombre para la rutina.', 'error');
+    return;
+  }
+
+  const btnGuardar = content.querySelector('#draft-guardar');
+  if (btnGuardar) {
+    btnGuardar.disabled = true;
+    btnGuardar.textContent = 'Guardando...';
+  }
+
+  try {
+    const targetId = AppState.obtenerTargetId();
+    const originales = draftEdicion.ejerciciosOriginales;
+    const actuales = draftEdicion.ejercicios;
+
+    const cambioEjercicios = originales.length !== actuales.length || originales.some((orig, idx) => {
+      const act = actuales[idx];
+      return !act || Number(orig.ejercicio_id) !== Number(act.ejercicio_id) || Number(orig.series_objetivo) !== Number(act.series_objetivo);
+    });
+
+    if (cambioEjercicios) {
+      for (const orig of originales) {
+        if (orig.asignacion_id) {
+          await peticionAPI('rutinas.php', 'POST', {
+            accion: 'quitar_ejercicio',
+            asignacion_id: orig.asignacion_id
+          });
+        }
+      }
+      for (const item of actuales) {
         await peticionAPI('rutinas.php', 'POST', {
           accion: 'asignar_ejercicio',
-          rutina_id: r.id,
-          ejercicio_id: ejId,
-          series_objetivo: series
+          rutina_id: draftEdicion.id,
+          ejercicio_id: item.ejercicio_id,
+          series_objetivo: item.series_objetivo
         });
-        mostrarToast('Ejercicio agregado a la rutina', 'success');
-        await cargarRutinas();
-        abrirEditarRutinaSheet(r.id);
-      } catch (err) {
-        mostrarToast(err.message, 'error');
       }
-    });
-  });
+    }
+
+    const nombreAlias = nombre !== draftEdicion.nombreOriginal ? nombre : '';
+    const descripcion = String(draftEdicion.descripcion || '').trim();
+    guardarMetaRutina(targetId, draftEdicion.id, { nombreAlias, descripcion });
+
+    moverRutinaADia(draftEdicion.id, draftEdicion.dia_semana, { silencioso: true });
+
+    draftEdicion = null;
+    closeSheet();
+    mostrarToast(`Rutina "${nombre}" guardada`, 'success');
+    await cargarRutinas();
+  } catch (err) {
+    mostrarToast(err.message, 'error');
+    if (btnGuardar) {
+      btnGuardar.disabled = false;
+      btnGuardar.textContent = 'Guardar Rutina';
+    }
+  }
+}
+
+function abrirEditarRutinaSheet(rutinaId) {
+  if (AppState.esModoLectura()) return;
+  const r = rutinasCache.find(x => String(x.id) === String(rutinaId));
+  if (!r) return;
+
+  const targetId = AppState.obtenerTargetId();
+  const diaEfectivo = obtenerDiaEfectivo(r, obtenerMovimientosSemana(targetId));
+
+  draftEdicion = {
+    id: r.id,
+    nombreOriginal: r.nombre,
+    nombre: obtenerNombreVisibleRutina(r, targetId),
+    descripcion: obtenerDescripcionRutina(r, targetId),
+    dia_semana: diaEfectivo,
+    ejerciciosOriginales: (r.ejercicios || []).map(e => ({
+      asignacion_id: e.asignacion_id,
+      ejercicio_id: Number(e.ejercicio_id),
+      series_objetivo: Number(e.series_objetivo) || 3
+    })),
+    ejercicios: (r.ejercicios || []).map(e => ({
+      asignacion_id: e.asignacion_id || null,
+      ejercicio_id: Number(e.ejercicio_id),
+      nombre: e.nombre,
+      grupo_muscular: e.grupo_muscular || 'General',
+      series_objetivo: Number(e.series_objetivo) || 3
+    }))
+  };
+
+  renderizarDraftEditorSheet({ reemplazarActual: false });
 }
 
 function confirmarEliminarRutinaSheet(rutinaId) {
@@ -539,8 +828,11 @@ function confirmarEliminarRutinaSheet(rutinaId) {
   const r = rutinasCache.find(x => String(x.id) === String(rutinaId));
   if (!r) return;
 
+  const targetId = AppState.obtenerTargetId();
+  const nombreVis = obtenerNombreVisibleRutina(r, targetId);
+
   const html = `
-    <h3 id="gt-sheet-title" class="gt-sheet-title">¿Eliminar "${escaparHTML(r.nombre)}"?</h3>
+    <h3 id="gt-sheet-title" class="gt-sheet-title">¿Eliminar "${escaparHTML(nombreVis)}"?</h3>
     <p class="muted" style="margin-bottom: 16px;">Se eliminará esta rutina (${(r.ejercicios || []).length} ejercicios). Tu historial de entrenamientos se conservará intacto.</p>
     <div class="gt-sheet-actions">
       <button type="button" class="btn btn-outline" id="sheet-del-cancel">Cancelar</button>
@@ -556,14 +848,14 @@ function confirmarEliminarRutinaSheet(rutinaId) {
           accion: 'eliminar_rutina',
           rutina_id: r.id
         });
-        const targetId = AppState.obtenerTargetId();
         const movimientos = obtenerMovimientosSemana(targetId);
         if (movimientos[String(r.id)]) {
           delete movimientos[String(r.id)];
           guardarMovimientosSemana(targetId, movimientos);
         }
+        guardarMetaRutina(targetId, r.id, { nombreAlias: '', descripcion: '' });
         closeSheet();
-        mostrarToast(`Rutina "${r.nombre}" eliminada`, 'info');
+        mostrarToast(`Rutina "${nombreVis}" eliminada`, 'info');
         await cargarRutinas();
       } catch (err) {
         mostrarToast(err.message, 'error');
@@ -594,10 +886,11 @@ function abrirElegirRutinaSheet() {
       ${rutinasCache.map(r => {
         const diaEfectivo = obtenerDiaEfectivo(r, movimientos);
         const totalEj = (r.ejercicios || []).length;
+        const nombreVis = obtenerNombreVisibleRutina(r, targetId);
         return `
           <button type="button" class="modal-rutina-pick" data-sheet-pick-dia="${escaparHTML(r.dia_semana)}">
             <div>
-              <strong class="modal-pick-nombre">${escaparHTML(r.nombre)}</strong>
+              <strong class="modal-pick-nombre">${escaparHTML(nombreVis)}</strong>
               <span class="muted modal-pick-meta">${totalEj} ${totalEj === 1 ? 'ejercicio' : 'ejercicios'} • ${escaparHTML(DIAS_NOMBRES[diaEfectivo])}</span>
             </div>
             <span class="modal-pick-play">▶</span>
@@ -624,12 +917,14 @@ function abrirOpcionesRutinaSheet(rutinaId) {
   const soloLectura = AppState.esModoLectura();
   const targetId = AppState.obtenerTargetId();
   const diaEfectivo = obtenerDiaEfectivo(r, obtenerMovimientosSemana(targetId));
+  const nombreVis = obtenerNombreVisibleRutina(r, targetId);
+  const enfoque = obtenerDescripcionRutina(r, targetId);
 
   const html = `
     <div class="sheet-rutina-head">
       <span class="badge">${escaparHTML(DIAS_NOMBRES[diaEfectivo])}</span>
-      <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 2px;">${escaparHTML(r.nombre)}</h3>
-      <p class="muted">${(r.ejercicios || []).length} ejercicios configurados</p>
+      <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 2px;">${escaparHTML(nombreVis)}</h3>
+      <p class="muted">${enfoque ? `${escaparHTML(enfoque)} • ` : ''}${(r.ejercicios || []).length} ejercicios</p>
     </div>
     <div class="sheet-options-stack">
       <button type="button" class="btn" id="opt-rut-empezar">${soloLectura ? 'Ver rutina' : '▶ Empezar ahora'}</button>
@@ -643,7 +938,7 @@ function abrirOpcionesRutinaSheet(rutinaId) {
           <span class="perfil-row-chevron" aria-hidden="true">›</span>
         </button>
         <button type="button" class="perfil-list-row sheet-opt-row" id="opt-rut-editar">
-          <span><strong>Editar ejercicios</strong></span>
+          <span><strong>Editar rutina</strong></span>
           <span class="perfil-row-chevron" aria-hidden="true">›</span>
         </button>
       ` : ''}
@@ -673,7 +968,7 @@ function abrirOpcionesRutinaSheet(rutinaId) {
   });
 }
 
-function moverRutinaADia(rutinaId, nuevoDia) {
+function moverRutinaADia(rutinaId, nuevoDia, { silencioso = false } = {}) {
   if (AppState.esModoLectura()) return;
   const r = rutinasCache.find(x => String(x.id) === String(rutinaId));
   if (!r) return;
@@ -692,7 +987,9 @@ function moverRutinaADia(rutinaId, nuevoDia) {
   diaSeleccionado = diaNum;
   renderizarSemanaFlexible();
   renderizarListaRutinas();
-  mostrarToast(`${r.nombre} movida al ${DIAS_NOMBRES[diaNum]}`, 'success');
+  if (!silencioso) {
+    mostrarToast(`${obtenerNombreVisibleRutina(r, targetId)} movida al ${DIAS_NOMBRES[diaNum]}`, 'success');
+  }
 }
 
 function restaurarHorarioBase() {
@@ -777,6 +1074,7 @@ export function initRutinas() {
   });
 
   window.addEventListener('gym:entreno-guardado', () => {
+    ultimasMarcasCache = { targetId: null, mapa: null };
     cargarRutinas();
   });
 

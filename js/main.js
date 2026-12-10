@@ -58,6 +58,7 @@ export function openSheet(html, onMount = null) {
   sincronizarBarraSheet();
   inicializarTogglesPassword(content);
   if (sheetOnMountActual) sheetOnMountActual(content);
+  content.scrollTop = 0;
   if (sheet) sheet.scrollTop = 0;
 }
 
@@ -76,6 +77,7 @@ export function goBackSheet() {
   sincronizarBarraSheet();
   inicializarTogglesPassword(content);
   if (sheetOnMountActual) sheetOnMountActual(content);
+  content.scrollTop = 0;
   if (sheet) sheet.scrollTop = 0;
 }
 

@@ -508,12 +508,86 @@ export async function cargarPerfilV2() {
   }
 }
 
+function abrirSheetRecuperarPassword() {
+  const correoPrevio = document.getElementById('login-correo')?.value.trim() || '';
+
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Recuperar cuenta</h3>
+    <p class="muted" style="margin-bottom: 14px;">Ingresa tu correo, la palabra secreta que definiste al crear tu cuenta y una nueva contraseña.</p>
+    <form id="form-recuperar-sheet" class="gt-sheet-form">
+      <div class="gt-field">
+        <label class="muted" for="rec-correo">Correo registrado</label>
+        <input id="rec-correo" type="email" required autocomplete="email" value="${escaparHTML(correoPrevio)}" placeholder="tu@correo.com" />
+      </div>
+      <div class="gt-field">
+        <label class="muted" for="rec-secreto">Palabra secreta</label>
+        <input id="rec-secreto" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tu palabra secreta" />
+      </div>
+      <div class="gt-field">
+        <label class="muted" for="rec-pass">Nueva contraseña (mín. 6 caracteres)</label>
+        <input id="rec-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Nueva contraseña" />
+      </div>
+      <div class="gt-field">
+        <label class="muted" for="rec-pass-confirm">Confirmar nueva contraseña</label>
+        <input id="rec-pass-confirm" type="password" required minlength="6" autocomplete="new-password" placeholder="Repite tu contraseña" />
+      </div>
+      <div class="gt-sheet-actions">
+        <button type="button" class="btn btn-outline" id="rec-cancelar">Cancelar</button>
+        <button type="submit" class="btn">Restablecer</button>
+      </div>
+    </form>
+  `;
+
+  openSheet(html, (content) => {
+    const foco = content.querySelector(correoPrevio ? '#rec-secreto' : '#rec-correo');
+    setTimeout(() => foco?.focus(), 60);
+
+    content.querySelector('#rec-cancelar')?.addEventListener('click', closeSheet);
+    content.querySelector('#form-recuperar-sheet')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const correo = content.querySelector('#rec-correo')?.value.trim() || '';
+      const secreto = content.querySelector('#rec-secreto')?.value || '';
+      const nuevaPass = content.querySelector('#rec-pass')?.value || '';
+      const confirmarPass = content.querySelector('#rec-pass-confirm')?.value || '';
+
+      if (nuevaPass.length < 6) {
+        mostrarToast('La nueva contraseña debe tener al menos 6 caracteres.', 'error');
+        return;
+      }
+      if (nuevaPass !== confirmarPass) {
+        mostrarToast('Las contraseñas nuevas no coinciden.', 'error');
+        return;
+      }
+
+      try {
+        const res = await peticionAPI('auth.php', 'POST', {
+          accion: 'recuperar',
+          correo,
+          palabra_secreta: secreto,
+          nueva_password: nuevaPass
+        });
+        closeSheet();
+        const loginCorreo = document.getElementById('login-correo');
+        const loginPass = document.getElementById('login-pass');
+        if (loginCorreo && correo) loginCorreo.value = correo;
+        if (loginPass) {
+          loginPass.value = '';
+          loginPass.focus();
+        }
+        mostrarMensajeAuth(res.mensaje || 'Contraseña actualizada correctamente.');
+        mostrarToast('Contraseña restablecida', 'success');
+      } catch (err) {
+        mostrarToast(err.message, 'error');
+      }
+    });
+  });
+}
+
 export function initAuth(alIniciarSesion) {
   const tabs = document.querySelectorAll('#auth-view .tab-btn[data-tab]');
   const forms = {
     login: document.getElementById('form-login'),
-    registro: document.getElementById('form-registro'),
-    recuperar: document.getElementById('form-recuperar')
+    registro: document.getElementById('form-registro')
   };
 
   tabs.forEach(tab => {
@@ -521,8 +595,8 @@ export function initAuth(alIniciarSesion) {
       tabs.forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
       mostrarMensajeAuth('');
-      Object.values(forms).forEach(f => f.classList.add('hidden'));
-      forms[tab.dataset.tab].classList.remove('hidden');
+      Object.values(forms).forEach(f => f?.classList.add('hidden'));
+      forms[tab.dataset.tab]?.classList.remove('hidden');
     });
   });
 
@@ -556,22 +630,7 @@ export function initAuth(alIniciarSesion) {
     }
   });
 
-  forms.recuperar.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const res = await peticionAPI('auth.php', 'POST', {
-        accion: 'recuperar',
-        correo: document.getElementById('rec-correo').value,
-        palabra_secreta: document.getElementById('rec-secreto').value,
-        nueva_password: document.getElementById('rec-pass').value
-      });
-      mostrarMensajeAuth(res.mensaje);
-      forms.recuperar.reset();
-      tabs[0]?.click();
-    } catch (err) {
-      mostrarMensajeAuth(err.message);
-    }
-  });
+  document.getElementById('btn-olvide-password')?.addEventListener('click', abrirSheetRecuperarPassword);
 
   document.getElementById('btn-salir')?.addEventListener('click', abrirSheetConfirmarSalida);
   document.getElementById('btn-editar-perfil')?.addEventListener('click', abrirSheetEditarPerfil);
