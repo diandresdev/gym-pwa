@@ -96,6 +96,13 @@ body {
   margin-bottom: 20px;
 }
 
+.auth-brand h1 {
+  font-size: 2.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
 .auth-logo-box {
   width: 60px;
   height: 60px;
@@ -275,16 +282,18 @@ input:focus, select:focus {
 /* =========================================================
    BOTONES
    ========================================================= */
-.btn {
+.btn,
+.btn-primary {
   width: 100%;
-  min-height: 52px;
+  min-height: 54px;
   background: var(--accent);
   color: var(--accent-text);
   border: none;
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 12px 18px;
-  font-size: 0.95rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -404,7 +413,7 @@ input:focus, select:focus {
 
 .minimized-workout-bar {
   position: fixed;
-  bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 28px);
@@ -503,7 +512,7 @@ input:focus, select:focus {
 }
 
 #sec-entrenar {
-  padding-bottom: 84px;
+  padding-bottom: 4px;
 }
 
 .entreno-sticky-header {
@@ -644,8 +653,10 @@ input:focus, select:focus {
 
 #btn-iniciar-entreno,
 #btn-guardar-sesion {
-  min-height: 50px;
+  min-height: 54px;
+  border-radius: 18px;
   font-size: 1rem;
+  font-weight: 700;
 }
 
 #btn-cancelar-entreno-abajo {
@@ -1036,13 +1047,14 @@ input:focus, select:focus {
   transform: translateX(-50%);
   width: 100%;
   max-width: 448px;
+  min-height: calc(74px + env(safe-area-inset-bottom, 0px));
   background: var(--nav-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 0 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 0 8px env(safe-area-inset-bottom, 0px);
   z-index: 100;
 }
 
@@ -1051,16 +1063,16 @@ input:focus, select:focus {
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: 50px;
-  padding: 9px 4px 5px;
+  gap: 4px;
+  min-height: 70px;
+  padding: 10px 4px 8px;
   border-radius: 0 0 12px 12px;
   outline: none;
   transition: color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
@@ -1092,14 +1104,14 @@ input:focus, select:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   transition: transform 0.18s ease;
 }
 
 .nav-item .nav-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .nav-item.active {
@@ -1160,8 +1172,9 @@ input:focus, select:focus {
 
 .stat-box strong {
   display: block;
-  font-size: 1.5rem;
-  font-weight: 900;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   margin-top: 2px;
@@ -1376,10 +1389,10 @@ input:focus, select:focus {
 }
 
 .chart-best-big {
-  font-size: 2rem;
-  font-weight: 900;
+  font-size: 2.1rem;
+  font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   color: var(--success);
   font-variant-numeric: tabular-nums;
 }
@@ -1388,6 +1401,8 @@ input:focus, select:focus {
   background: var(--input-bg);
   color: var(--text-muted);
   border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 6px 12px;
   font-size: 0.78rem;
   font-weight: 700;
   flex-shrink: 0;
@@ -1606,14 +1621,15 @@ input:focus, select:focus {
   margin: 0;
 }
 
-.rutinas-en-entreno {
-  margin-top: 24px;
+.rutinas-en-entreno,
+#sec-rutinas {
+  margin-top: 14px;
 }
 
 .bloque-titulo {
   font-size: 1.15rem;
   font-weight: 800;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   color: var(--text);
 }
 
@@ -1732,7 +1748,7 @@ input:focus, select:focus {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: 24px;
-  padding: 22px 20px;
+  padding: 18px;
   box-shadow: var(--shadow-subtle);
 }
 
@@ -1753,12 +1769,12 @@ input:focus, select:focus {
 .selected-day-top h3 {
   margin: 0;
   font-size: 1.45rem;
-  font-weight: 900;
-  letter-spacing: -0.025em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .selected-day-desc {
-  margin: 6px 0 18px;
+  margin: 4px 0 14px;
   font-size: 0.9375rem;
 }
 
@@ -2829,7 +2845,7 @@ select,
 .rutinas-grid-2x2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .rutinas-estado-span {
@@ -2840,11 +2856,12 @@ select,
   background: var(--surface);
   border: 1px solid var(--routine-accent-border, var(--border-subtle));
   border-radius: 24px;
-  padding: 18px;
+  padding: 15px 16px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   box-shadow: var(--shadow-subtle);
 }
 
@@ -3983,6 +4000,13 @@ select,
   gap: 10px;
 }
 
+.hist-detail-footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
 .chart-svg-wrap {
   width: 100%;
   height: 210px;
@@ -4060,13 +4084,13 @@ select,
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .view-title {
-  font-size: 1.95rem;
-  font-weight: 900;
-  letter-spacing: -0.03em;
+  font-size: 2.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
@@ -4125,8 +4149,8 @@ select,
 .week-wrap-block {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-bottom: 22px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .week-strip-card {
@@ -4149,8 +4173,9 @@ select,
 
 .hist-stats-bar .stat-box strong {
   display: block;
-  font-size: 1.55rem;
-  font-weight: 900;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   margin-bottom: 4px;
 }
@@ -4386,6 +4411,11 @@ select,
   padding: 24px;
   border-radius: 24px;
   border: 1px solid var(--border-subtle);
+}
+
+#auth-view input {
+  min-height: 50px;
+  font-size: 1rem;
 }
 
 .auth-forgot-btn {

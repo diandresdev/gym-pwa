@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v3.0-prod'; // Cierre de Meta 5 y auditoría final para producción
+const CACHE_NAME = 'gym-track-v3.1-prod'; // Eliminación de sesiones, Plus Jakarta Sans, nav 74px y ajuste 100dvh Entrenar
 const ASSETS = [
   '/',
   '/index.html',

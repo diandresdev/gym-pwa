@@ -2,6 +2,82 @@
 require_once __DIR__ . '/config/auth_guard.php';
 
 $usuario = exigirUsuario($pdo);
+$metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if ($metodo === 'POST') {
+    $input = leerBodyJSON();
+    $accionPost = $input['accion'] ?? '';
+
+    if (isset($input['usuario_id']) && (int)$input['usuario_id'] !== (int)$usuario['id']) {
+        responderJSON(["error" => "Solo puedes modificar tu propio historial"], 403);
+    }
+
+    if ($accionPost === 'eliminar_sesion') {
+        $sesionKey = trim((string)($input['sesion_key'] ?? ''));
+        $fecha = trim((string)($input['fecha'] ?? ''));
+
+        if ($sesionKey === '' && $fecha === '') {
+            responderJSON(["error" => "Identificador de sesión requerido"], 400);
+        }
+
+        if (preg_match('/^csv_(\d{4}-\d{2}-\d{2})$/', $sesionKey, $m)) {
+            $stmt = $pdo->prepare("
+                DELETE FROM historial_series
+                WHERE usuario_id = ?
+                  AND TO_CHAR(fecha, 'YYYY-MM-DD') = ?
+            ");
+            $stmt->execute([$usuario['id'], $m[1]]);
+        } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $sesionKey)) {
+            $stmt = $pdo->prepare("
+                DELETE FROM historial_series
+                WHERE usuario_id = ?
+                  AND TO_CHAR(fecha, 'YYYY-MM-DD') = ?
+                  AND (sesion_id IS NULL OR sesion_id = '')
+            ");
+            $stmt->execute([$usuario['id'], $sesionKey]);
+        } elseif ($sesionKey !== '') {
+            $stmt = $pdo->prepare("
+                DELETE FROM historial_series
+                WHERE usuario_id = ?
+                  AND sesion_id = ?
+            ");
+            $stmt->execute([$usuario['id'], $sesionKey]);
+
+            if ($stmt->rowCount() === 0 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+                $stmt = $pdo->prepare("
+                    DELETE FROM historial_series
+                    WHERE usuario_id = ?
+                      AND TO_CHAR(fecha, 'YYYY-MM-DD') = ?
+                      AND (sesion_id IS NULL OR sesion_id = '')
+                ");
+                $stmt->execute([$usuario['id'], $fecha]);
+            }
+        } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+            $stmt = $pdo->prepare("
+                DELETE FROM historial_series
+                WHERE usuario_id = ?
+                  AND TO_CHAR(fecha, 'YYYY-MM-DD') = ?
+                  AND (sesion_id IS NULL OR sesion_id = '')
+            ");
+            $stmt->execute([$usuario['id'], $fecha]);
+        } else {
+            responderJSON(["error" => "Formato de sesión o fecha no válido"], 400);
+        }
+
+        $eliminadas = $stmt->rowCount();
+        if ($eliminadas === 0) {
+            responderJSON(["error" => "No se encontraron series para esta sesión"], 404);
+        }
+
+        responderJSON([
+            "mensaje" => "Sesión eliminada del historial",
+            "eliminadas" => $eliminadas
+        ]);
+    }
+
+    responderJSON(["error" => "Acción de progreso no válida"], 400);
+}
+
 $targetId = obtenerUsuarioObjetivo($pdo, $usuario, $_GET['usuario_id'] ?? null);
 $accion = $_GET['accion'] ?? 'grafico';
 

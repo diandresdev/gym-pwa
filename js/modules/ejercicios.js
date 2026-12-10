@@ -79,6 +79,7 @@ let filtroTexto = '';
 let filtroGrupo = 'Todos';
 let vistaAgrupada = true;
 let gruposExpandidos = {};
+let ultimoTargetEjercicios = null;
 
 export function obtenerEjerciciosCache() {
   return [...ejerciciosCache];
@@ -226,9 +227,9 @@ function renderizarListaEjercicios() {
     const grupos = obtenerGruposDisponibles(filtrados).filter(g => g !== 'Todos');
     contenedor.innerHTML = `
       <div class="ej-folders-list">
-        ${grupos.map((grupo, idx) => {
+        ${grupos.map((grupo) => {
           const items = filtrados.filter(e => (e.grupo_muscular || 'General') === grupo);
-          const abierto = gruposExpandidos[grupo] !== undefined ? gruposExpandidos[grupo] : idx === 0;
+          const abierto = Boolean(gruposExpandidos[grupo]);
           const color = obtenerColorMusculo(grupo);
 
           return `
@@ -448,6 +449,10 @@ function abrirSheetGestionJSON() {
 
 export async function cargarEjercicios() {
   const targetId = AppState.obtenerTargetId();
+  if (ultimoTargetEjercicios !== targetId) {
+    gruposExpandidos = {};
+    ultimoTargetEjercicios = targetId;
+  }
   const [resEj, resCsv] = await Promise.allSettled([
     peticionAPI(`ejercicios.php?usuario_id=${targetId}`),
     peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`)

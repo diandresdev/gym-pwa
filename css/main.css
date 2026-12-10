@@ -9,22 +9,25 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html, body {
+  overscroll-behavior-y: none;
+}
+
 body {
   background-color: var(--bg-outer);
   color: var(--text);
   font-size: 0.9375rem;
-  min-height: 100vh;
+  min-height: 100dvh;
   line-height: 1.5;
-  overscroll-behavior-y: none;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .container {
   width: 100%;
   max-width: 448px;
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 20px 20px 104px;
+  padding: 16px 20px calc(92px + env(safe-area-inset-bottom, 0px));
   background-color: var(--bg);
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);

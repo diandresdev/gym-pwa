@@ -2,7 +2,8 @@ import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { escaparHTML } from '../core/utils.js';
 import { obtenerColorAcentoRutina } from './rutinas.js';
-import { openSheet, closeSheet, mostrarToast } from '../main.js';
+import { cargarEntrenoDelDia } from './entreno.js';
+import { openSheet, goBackSheet, closeSheet, mostrarToast } from '../main.js';
 
 let instanciaGrafico = null;
 let metricaActual = 'peso_maximo';
@@ -11,7 +12,61 @@ let modoCarpetas = 'routine'; // 'routine' | 'date'
 let rutinaCarpetaAbierta = null;
 let subcarpetasAbiertas = {};
 let sesionesCache = [];
+let rutinasHistorialCache = [];
 let csvDetalleCache = { targetId: null, filas: null };
+
+function normalizarTextoHist(valor) {
+  return String(valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function obtenerNombreVisibleRutinaHist(rutina, targetId) {
+  try {
+    const raw = localStorage.getItem(`gym_rutinas_meta_${targetId}`);
+    const mapa = raw ? JSON.parse(raw) : {};
+    const meta = mapa && typeof mapa === 'object' ? mapa[String(rutina.id)] : null;
+    return (meta?.nombreAlias || rutina.nombre || '').trim();
+  } catch {
+    return (rutina.nombre || '').trim();
+  }
+}
+
+function buscarRutinaParaRepetir(ses) {
+  if (!Array.isArray(rutinasHistorialCache) || !rutinasHistorialCache.length) return null;
+  const targetId = AppState.obtenerTargetId();
+  const normSes = normalizarTextoHist(ses.rutina_nombre);
+
+  if (normSes && normSes !== 'entrenamiento') {
+    const porNombre = rutinasHistorialCache.find(r => {
+      const nVis = normalizarTextoHist(obtenerNombreVisibleRutinaHist(r, targetId));
+      const nOrig = normalizarTextoHist(r.nombre);
+      return nVis === normSes || nOrig === normSes;
+    });
+    if (porNombre) return porNombre;
+  }
+
+  const nombresEj = new Set(
+    (ses.ejercicios || []).map(item => normalizarTextoHist(item.ejercicio)).filter(Boolean)
+  );
+  if (!nombresEj.size) return null;
+
+  let mejor = null;
+  let maxCoincidencias = 0;
+  rutinasHistorialCache.forEach(r => {
+    let matches = 0;
+    (r.ejercicios || []).forEach(e => {
+      if (nombresEj.has(normalizarTextoHist(e.nombre))) matches++;
+    });
+    if (matches > maxCoincidencias) {
+      maxCoincidencias = matches;
+      mejor = r;
+    }
+  });
+  return maxCoincidencias >= 1 ? mejor : null;
+}
 
 const METRICAS_CONFIG = {
   peso_maximo: { label: 'Peso Máximo (kg)', subtitle: 'Mejor peso (PR)' },
@@ -295,32 +350,50 @@ function renderizarCarpetasHistorial() {
     btnDate.setAttribute('aria-selected', String(activo));
   }
 
-  if (!sesionesCache.length) {
-    contenedor.innerHTML = `
-      <div class="card historial-vacio">
-        <p class="muted">Aún no tienes entrenamientos registrados.</p>
-      </div>
-    `;
-    return;
-  }
-
   if (modoCarpetas === 'routine') {
+    const targetId = AppState.obtenerTargetId();
     const porRutina = {};
-    sesionesCache.forEach(s => {
-      const nombre = s.rutina_nombre || 'Entrenamiento';
-      if (!porRutina[nombre]) porRutina[nombre] = [];
-      porRutina[nombre].push(s);
+    const ordenRutinas = [];
+    const llaveNormal = {};
+
+    const asegurarCarpeta = (nombreRaw) => {
+      const nombre = String(nombreRaw || '').trim() || 'Entrenamiento';
+      const norm = normalizarTextoHist(nombre);
+      if (!llaveNormal[norm]) {
+        llaveNormal[norm] = nombre;
+        porRutina[nombre] = [];
+        ordenRutinas.push(nombre);
+      }
+      return llaveNormal[norm];
+    };
+
+    (Array.isArray(rutinasHistorialCache) ? rutinasHistorialCache : []).forEach(r => {
+      asegurarCarpeta(obtenerNombreVisibleRutinaHist(r, targetId));
     });
+
+    sesionesCache.forEach(s => {
+      const clave = asegurarCarpeta(s.rutina_nombre || 'Entrenamiento');
+      porRutina[clave].push(s);
+    });
+
+    if (!ordenRutinas.length) {
+      contenedor.innerHTML = `
+        <div class="card historial-vacio">
+          <p class="muted">Aún no tienes entrenamientos registrados.</p>
+        </div>
+      `;
+      return;
+    }
 
     if (!rutinaCarpetaAbierta || !porRutina[rutinaCarpetaAbierta]) {
       rutinaCarpetaAbierta = null;
-      const nombres = Object.keys(porRutina);
       contenedor.innerHTML = `
         <div class="hist-folders-grid">
-          ${nombres.map((nombre, idx) => {
+          ${ordenRutinas.map((nombre, idx) => {
             const lista = porRutina[nombre];
-            const ultima = lista[0];
+            const ultima = lista[0] || null;
             const acento = obtenerColorAcentoRutina(nombre, idx);
+            const fechaSub = ultima ? formatearFechaRelativa(ultima.fecha_dia) : 'Sin sesiones aún';
             return `
               <button type="button" class="hist-folder-card rutina-accent-${acento}" data-open-rutina-folder="${escaparHTML(nombre)}">
                 <div class="hist-folder-top">
@@ -331,7 +404,7 @@ function renderizarCarpetasHistorial() {
                 </div>
                 <div class="hist-folder-meta">
                   <strong>${escaparHTML(nombre)}</strong>
-                  <span class="muted">${escaparHTML(formatearFechaRelativa(ultima.fecha_dia))}</span>
+                  <span class="muted">${escaparHTML(fechaSub)}</span>
                 </div>
               </button>
             `;
@@ -362,27 +435,42 @@ function renderizarCarpetasHistorial() {
           <span class="badge routine-day-badge">${listaRut.length}</span>
         </div>
       </div>
-      <div class="hist-accordion-list">
-        ${ordenMeses.map((mKey, idx) => {
-          const obj = porMes[mKey];
-          const sfKey = `rut-${rutinaCarpetaAbierta}-${mKey}`;
-          const abierto = subcarpetasAbiertas[sfKey] !== undefined ? subcarpetasAbiertas[sfKey] : idx === 0;
-          return `
-            <div class="hist-accordion">
-              <button type="button" class="hist-accordion-trigger" data-toggle-subfolder="${escaparHTML(sfKey)}" aria-expanded="${abierto}">
-                <div class="hist-accordion-left">
-                  <span>${abierto ? '📂' : '📁'}</span>
-                  <div>
-                    <strong>${escaparHTML(obj.label)}</strong>
-                    <span class="muted">${obj.sesiones.length} ${obj.sesiones.length === 1 ? 'sesión' : 'sesiones'}</span>
+      ${listaRut.length ? `
+        <div class="hist-accordion-list">
+          ${ordenMeses.map((mKey, idx) => {
+            const obj = porMes[mKey];
+            const sfKey = `rut-${rutinaCarpetaAbierta}-${mKey}`;
+            const abierto = subcarpetasAbiertas[sfKey] !== undefined ? subcarpetasAbiertas[sfKey] : idx === 0;
+            return `
+              <div class="hist-accordion">
+                <button type="button" class="hist-accordion-trigger" data-toggle-subfolder="${escaparHTML(sfKey)}" aria-expanded="${abierto}">
+                  <div class="hist-accordion-left">
+                    <span>${abierto ? '📂' : '📁'}</span>
+                    <div>
+                      <strong>${escaparHTML(obj.label)}</strong>
+                      <span class="muted">${obj.sesiones.length} ${obj.sesiones.length === 1 ? 'sesión' : 'sesiones'}</span>
+                    </div>
                   </div>
-                </div>
-                <span class="hist-accordion-arrow${abierto ? ' is-open' : ''}" aria-hidden="true">▾</span>
-              </button>
-              ${abierto ? `<div class="hist-accordion-body">${obj.sesiones.map(s => renderizarFilaSesion(s, false)).join('')}</div>` : ''}
-            </div>
-          `;
-        }).join('')}
+                  <span class="hist-accordion-arrow${abierto ? ' is-open' : ''}" aria-hidden="true">▾</span>
+                </button>
+                ${abierto ? `<div class="hist-accordion-body">${obj.sesiones.map(s => renderizarFilaSesion(s, false)).join('')}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="card historial-vacio">
+          <p class="muted">Aún no hay sesiones registradas para esta rutina.</p>
+        </div>
+      `}
+    `;
+    return;
+  }
+
+  if (!sesionesCache.length) {
+    contenedor.innerHTML = `
+      <div class="card historial-vacio">
+        <p class="muted">Aún no tienes entrenamientos registrados.</p>
       </div>
     `;
     return;
@@ -513,17 +601,62 @@ async function abrirDetalleSesionSheet(sesionKey) {
     <div id="hist-detail-ex-list" class="hist-detail-list">
       ${renderEjercicios(csvDetalleCache.targetId === AppState.obtenerTargetId() ? csvDetalleCache.filas : null)}
     </div>
-    <div class="hist-detail-footer">
+    <div class="hist-detail-footer hist-detail-footer-col">
+      ${!soloLectura ? `<button type="button" class="btn" id="hist-sheet-repetir">▶ Repetir esta rutina</button>` : ''}
+      ${!soloLectura ? `<button type="button" class="btn btn-danger" id="hist-sheet-eliminar">Eliminar sesión del historial</button>` : ''}
       <button type="button" class="btn btn-outline" id="hist-sheet-cerrar">Cerrar</button>
-      ${!soloLectura ? `<button type="button" class="btn" id="hist-sheet-ir-entreno">Ir a Entreno</button>` : ''}
     </div>
   `;
 
   openSheet(html, (content) => {
     content.querySelector('#hist-sheet-cerrar')?.addEventListener('click', closeSheet);
-    content.querySelector('#hist-sheet-ir-entreno')?.addEventListener('click', () => {
+    content.querySelector('#hist-sheet-repetir')?.addEventListener('click', async () => {
+      if (AppState.esModoLectura()) return;
+      const rutina = buscarRutinaParaRepetir(ses);
       closeSheet();
       document.querySelector('.nav-item[data-sec="entrenar"]')?.click();
+      if (rutina && (rutina.ejercicios || []).length) {
+        await cargarEntrenoDelDia(Number(rutina.dia_semana));
+      } else {
+        mostrarToast('No se encontró esa rutina configurada; elige una en Entrenar.', 'info');
+      }
+    });
+
+    content.querySelector('#hist-sheet-eliminar')?.addEventListener('click', () => {
+      if (AppState.esModoLectura()) return;
+      openSheet(`
+        <h3 id="gt-sheet-title" class="gt-sheet-title">¿Eliminar esta sesión?</h3>
+        <p class="muted" style="margin-bottom: 16px;">
+          Se borrarán permanentemente las ${escaparHTML(ses.totalSeries)} series de <strong>${escaparHTML(ses.rutina_nombre)}</strong> (${escaparHTML(fechaTexto)}).
+        </p>
+        <div class="gt-sheet-actions">
+          <button type="button" class="btn btn-outline" id="hist-del-cancelar">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="hist-del-confirmar">Sí, eliminar</button>
+        </div>
+      `, (subContent) => {
+        subContent.querySelector('#hist-del-cancelar')?.addEventListener('click', goBackSheet);
+        subContent.querySelector('#hist-del-confirmar')?.addEventListener('click', async (ev) => {
+          const btnConfirm = ev.currentTarget;
+          btnConfirm.disabled = true;
+          btnConfirm.textContent = 'Eliminando…';
+          try {
+            await peticionAPI('progreso.php', 'POST', {
+              accion: 'eliminar_sesion',
+              sesion_key: ses.sesion_key,
+              fecha: ses.fecha_dia
+            });
+            csvDetalleCache = { targetId: null, filas: null };
+            closeSheet();
+            mostrarToast('Sesión eliminada del historial', 'success');
+            await actualizarGrafico();
+            window.dispatchEvent(new CustomEvent('gym:entreno-guardado'));
+          } catch (err) {
+            btnConfirm.disabled = false;
+            btnConfirm.textContent = 'Sí, eliminar';
+            mostrarToast(err.message || 'No se pudo eliminar la sesión', 'error');
+          }
+        });
+      });
     });
   });
 
@@ -559,6 +692,7 @@ export async function cargarHistorialResumen() {
     }
 
     csvDetalleCache = { targetId, filas: filasCsv };
+    rutinasHistorialCache = rutinas;
     sesionesCache = combinarHistorialCompleto(filasRecientes, filasCsv, rutinas);
 
     const totalVolumen = sesionesCache.reduce((acc, s) => acc + s.totalVolumen, 0);
@@ -576,6 +710,7 @@ export async function cargarHistorialResumen() {
     renderizarCarpetasHistorial();
   } catch (err) {
     sesionesCache = [];
+    rutinasHistorialCache = [];
     contenedor.innerHTML = `
       <div class="card historial-vacio">
         <p class="muted historial-error">No se pudo cargar el historial.</p>
