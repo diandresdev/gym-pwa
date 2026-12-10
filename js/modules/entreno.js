@@ -1,7 +1,6 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { Storage } from '../core/storage.js';
-import { escaparHTML } from '../core/utils.js';
 import {
   iniciarCronometro,
   detenerCronometro,
@@ -15,7 +14,8 @@ import { obtenerEjerciciosCache } from './ejercicios.js';
 import {
   renderizarEntrenoUI,
   actualizarMetricasEntrenoUI,
-  abrirSheetAnadirEjercicio
+  abrirSheetAnadirEjercicio,
+  abrirSheetOpcionesEjercicioEntreno
 } from './entreno-ui.js';
 import { mostrarToast } from '../main.js';
 
@@ -124,40 +124,37 @@ function asegurarCamposEstadoUI(estado) {
 }
 
 function actualizarInterfazEstado(enCurso) {
-  const entrenoHeader = document.getElementById('entreno-view-header');
-  const tarjetaInicio = document.getElementById('tarjeta-inicio-entreno');
-  const cabeceraFija = document.getElementById('cabecera-entreno-fija');
+  const overlay = document.getElementById('active-workout-overlay');
   const barraMinimizada = document.getElementById('barra-entreno-minimizada');
-  const contenedorSeries = document.getElementById('contenedor-series-vivo');
   const awBottomBar = document.getElementById('aw-bottom-bar');
-  const secRutinas = document.getElementById('sec-rutinas');
   const btnAbrirDescanso = document.getElementById('btn-abrir-descanso');
-  const btnFinalizarCabecera = document.getElementById('btn-finalizar-cabecera');
-  const btnCancelar = document.getElementById('btn-cancelar-entreno');
-  const btnGuardar = document.getElementById('btn-guardar-sesion');
-  const btnCancelarAbajo = document.getElementById('btn-cancelar-entreno-abajo');
+  const btnFinalizar = document.getElementById('btn-finalizar-entreno');
+  const navInferior = document.getElementById('nav-inferior');
+  const appVisible = !document.getElementById('app-view')?.classList.contains('hidden');
   const soloLectura = AppState.esModoLectura();
 
   const expandido = enCurso && !sesionMinimizada;
   const minimizado = enCurso && sesionMinimizada;
 
-  if (entrenoHeader) entrenoHeader.classList.toggle('hidden', expandido);
-  if (tarjetaInicio) tarjetaInicio.classList.toggle('hidden', enCurso);
-  if (cabeceraFija) cabeceraFija.classList.toggle('hidden', !expandido);
+  if (overlay) overlay.classList.toggle('hidden', !expandido);
   if (barraMinimizada) barraMinimizada.classList.toggle('hidden', !minimizado);
-  if (contenedorSeries) contenedorSeries.classList.toggle('hidden', minimizado);
   if (awBottomBar) awBottomBar.classList.toggle('hidden', !expandido || soloLectura);
-  if (secRutinas) secRutinas.classList.toggle('hidden', expandido);
+  if (navInferior && appVisible) navInferior.classList.toggle('hidden', expandido);
 
   if (btnAbrirDescanso) btnAbrirDescanso.classList.toggle('hidden', !expandido || soloLectura);
-  if (btnFinalizarCabecera) btnFinalizarCabecera.classList.toggle('hidden', !expandido || soloLectura);
-  if (btnCancelar) btnCancelar.classList.toggle('hidden', !expandido || soloLectura);
-  if (btnGuardar) btnGuardar.classList.toggle('hidden', !expandido || soloLectura);
-  if (btnCancelarAbajo) btnCancelarAbajo.classList.toggle('hidden', !expandido || soloLectura);
+  if (btnFinalizar) btnFinalizar.classList.toggle('hidden', !expandido || soloLectura);
 }
 
 function minimizarEntreno() {
   if (!estadoEntrenoVivo) return;
+  if (AppState.esModoLectura()) {
+    estadoEntrenoVivo = null;
+    sesionMinimizada = false;
+    detenerRelojEntreno();
+    document.getElementById('contenedor-series-vivo').innerHTML = '';
+    actualizarInterfazEstado(false);
+    return;
+  }
   sesionMinimizada = true;
   actualizarInterfazEstado(true);
 }
@@ -165,12 +162,11 @@ function minimizarEntreno() {
 function expandirEntreno() {
   if (!estadoEntrenoVivo) return;
   sesionMinimizada = false;
-  document.querySelector('.nav-item[data-sec="entrenar"]')?.click();
   actualizarInterfazEstado(true);
 }
 
 function renderizarSeriesEnVivo() {
-  renderizarEntrenoUI(estadoEntrenoVivo, AppState.esModoLectura(), sesionMinimizada);
+  renderizarEntrenoUI(estadoEntrenoVivo, AppState.esModoLectura());
 }
 
 function enfocarSiguienteSeriePendiente(ejIdx, desdeSetIdx) {
@@ -189,20 +185,16 @@ function enfocarSiguienteSeriePendiente(ejIdx, desdeSetIdx) {
 
 export async function verificarEntrenoPendiente() {
   const contenedor = document.getElementById('contenedor-series-vivo');
-  const btnGuardar = document.getElementById('btn-guardar-sesion');
-  const btnIniciar = document.getElementById('btn-iniciar-entreno');
 
   if (AppState.esModoLectura()) {
+    estadoEntrenoVivo = null;
     sesionMinimizada = false;
     detenerRelojEntreno();
-    if (btnIniciar) btnIniciar.textContent = 'Ver Rutina del Día';
-    if (btnGuardar) btnGuardar.classList.add('hidden');
     actualizarInterfazEstado(false);
     if (contenedor) contenedor.innerHTML = '';
     return;
   }
 
-  if (btnIniciar) btnIniciar.textContent = '⚡ Empezar Entrenamiento';
   const respaldo = Storage.obtenerEntrenoTemporal(AppState.usuario.id);
 
   if (respaldo && respaldo.ejercicios && respaldo.ejercicios.length) {
@@ -217,12 +209,11 @@ export async function verificarEntrenoPendiente() {
     const tituloMin = document.getElementById('min-entreno-nombre');
     if (tituloFijo) tituloFijo.textContent = respaldo.rutinaNombre;
     if (tituloMin) tituloMin.textContent = respaldo.rutinaNombre;
-    document.getElementById('titulo-entreno-hoy').textContent = respaldo.rutinaNombre;
-    document.getElementById('subtitulo-entreno-hoy').textContent = 'Sesión restaurada desde memoria local';
     actualizarInterfazEstado(true);
     iniciarRelojEntreno();
     renderizarSeriesEnVivo();
   } else {
+    estadoEntrenoVivo = null;
     sesionMinimizada = false;
     detenerRelojEntreno();
     actualizarInterfazEstado(false);
@@ -239,11 +230,9 @@ export async function cancelarEntrenoActivo() {
   detenerCronometro();
   await liberarPantallaEncendida();
 
-  document.getElementById('titulo-entreno-hoy').textContent = 'Entrenamiento de Hoy';
-  document.getElementById('subtitulo-entreno-hoy').textContent = 'Selecciona el día o inicia tu rutina programada';
   document.getElementById('contenedor-series-vivo').innerHTML = '';
-  document.getElementById('btn-guardar-sesion').classList.add('hidden');
   actualizarInterfazEstado(false);
+  mostrarToast('Entrenamiento descartado', 'info');
   window.dispatchEvent(new CustomEvent('gym:entreno-cancelado'));
 }
 
@@ -259,10 +248,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
     const datos = await peticionAPI(`entreno.php?usuario_id=${targetId}&dia_semana=${diaElegido}`);
 
     if (!datos.rutina || !datos.ejercicios.length) {
-      document.getElementById('titulo-entreno-hoy').textContent = 'Día sin ejercicios';
-      document.getElementById('subtitulo-entreno-hoy').textContent = 'No hay ejercicios asignados a este día. Elige otro día arriba o asígnalos en Rutinas.';
-      document.getElementById('contenedor-series-vivo').innerHTML = '';
-      document.getElementById('btn-guardar-sesion').classList.add('hidden');
+      mostrarToast('Esta rutina no tiene ejercicios asignados todavía.', 'info');
       actualizarInterfazEstado(false);
       return;
     }
@@ -271,8 +257,6 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
     const tituloMin = document.getElementById('min-entreno-nombre');
     if (tituloFijo) tituloFijo.textContent = datos.rutina.nombre;
     if (tituloMin) tituloMin.textContent = datos.rutina.nombre;
-    document.getElementById('titulo-entreno-hoy').textContent = datos.rutina.nombre;
-    document.getElementById('subtitulo-entreno-hoy').textContent = 'Marca cada serie con (✓) para activar el descanso';
 
     const ahoraMs = Date.now();
     estadoEntrenoVivo = {
@@ -298,8 +282,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
             rir_anterior: ant ? String(ant.rir) : '1',
             peso_anterior: ant ? String(ant.peso) : '',
             reps_anterior: ant ? String(ant.repeticiones) : '',
-            completada: false,
-            texto_anterior: ant ? `${ant.peso}kg × ${ant.repeticiones} (RIR ${ant.rir})` : 'Sin marca previa'
+            completada: false
           });
         }
 
@@ -307,6 +290,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
           ejercicio_id: ej.ejercicio_id,
           nombre: ej.nombre,
           grupo_muscular: ej.grupo_muscular,
+          nota: '',
           descanso_segundos: Number(ej.descanso_segundos) || 90,
           series: seriesArr
         };
@@ -320,7 +304,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
     iniciarRelojEntreno();
     renderizarSeriesEnVivo();
   } catch (err) {
-    alert(err.message);
+    mostrarToast(err.message, 'error');
   }
 }
 
@@ -335,14 +319,14 @@ function agregarEjercicioEnSesion(ej) {
     rir_anterior: '1',
     peso_anterior: '',
     reps_anterior: '',
-    completada: false,
-    texto_anterior: 'Sin marca previa'
+    completada: false
   }));
 
   estadoEntrenoVivo.ejercicios.push({
     ejercicio_id: ej.id,
     nombre: ej.nombre,
     grupo_muscular: ej.grupo_muscular || 'General',
+    nota: '',
     descanso_segundos: obtenerPreferenciasTimer().descansoDefaultSec,
     series: seriesArr
   });
@@ -378,7 +362,7 @@ async function finalizarYGuardarEntreno() {
   });
 
   if (!seriesParaEnviar.length) {
-    alert('Completa el peso, las repeticiones y marca al menos una serie con (✓) antes de guardar.');
+    mostrarToast('Completa peso, reps y marca al menos una serie con ✓.', 'error');
     return;
   }
 
@@ -402,16 +386,9 @@ async function finalizarYGuardarEntreno() {
     detenerCronometro();
     await liberarPantallaEncendida();
 
-    document.getElementById('titulo-entreno-hoy').textContent = 'Entrenamiento de Hoy';
-    document.getElementById('subtitulo-entreno-hoy').textContent = '¡Última sesión registrada con éxito!';
-    document.getElementById('contenedor-series-vivo').innerHTML = `
-      <div class="card">
-        <h3>🎉 ¡Entrenamiento Completado!</h3>
-        <p class="muted" style="margin-top: 6px;">${escaparHTML(res.mensaje)}</p>
-      </div>
-    `;
-    document.getElementById('btn-guardar-sesion').classList.add('hidden');
+    document.getElementById('contenedor-series-vivo').innerHTML = '';
     actualizarInterfazEstado(false);
+    mostrarToast(res.mensaje || '¡Entrenamiento guardado!', 'success');
     window.dispatchEvent(new CustomEvent('gym:entreno-guardado'));
   } catch (err) {
     alert(err.message + ' — Tus series siguen a salvo en la memoria del teléfono.');
@@ -479,6 +456,34 @@ function manejarEventosContenedorVivo() {
     }
 
     if (soloLectura) return;
+
+    const btnOptEx = e.target.closest('[data-aw-ex-options]');
+    if (btnOptEx) {
+      const ejIdx = Number(btnOptEx.dataset.awExOptions);
+      const ejercicio = estadoEntrenoVivo.ejercicios[ejIdx];
+      if (!ejercicio) return;
+      abrirSheetOpcionesEjercicioEntreno({
+        ejercicio,
+        puedeQuitar: estadoEntrenoVivo.ejercicios.length > 1,
+        onGuardarNota: (nota) => {
+          ejercicio.nota = nota;
+          guardarRespaldoLocal();
+          renderizarSeriesEnVivo();
+          mostrarToast(nota ? 'Nota guardada' : 'Nota eliminada', 'info');
+        },
+        onQuitar: () => {
+          estadoEntrenoVivo.ejercicios.splice(ejIdx, 1);
+          if (estadoEntrenoVivo.currentExIdx >= estadoEntrenoVivo.ejercicios.length) {
+            estadoEntrenoVivo.currentExIdx = Math.max(0, estadoEntrenoVivo.ejercicios.length - 1);
+          }
+          estadoEntrenoVivo.openRirPicker = null;
+          guardarRespaldoLocal();
+          renderizarSeriesEnVivo();
+          mostrarToast('Ejercicio quitado de la sesión', 'info');
+        }
+      });
+      return;
+    }
 
     const btnFocusSet = e.target.closest('[data-aw-focus-set]');
     if (btnFocusSet) {
@@ -572,7 +577,6 @@ function manejarEventosContenedorVivo() {
       const ultima = ejercicio.series[ejercicio.series.length - 1] || null;
       const pesoAnt = ultima ? String(ultima.peso || ultima.peso_anterior || '') : '';
       const repsAnt = ultima ? String(ultima.repeticiones || ultima.reps_anterior || '') : '';
-      const tieneRef = pesoAnt !== '' && repsAnt !== '';
 
       ejercicio.series.push({
         numero_serie: ejercicio.series.length + 1,
@@ -582,8 +586,7 @@ function manejarEventosContenedorVivo() {
         rir_anterior: ultima ? (ultima.rir !== '' ? ultima.rir : (ultima.rir_anterior || '1')) : '1',
         peso_anterior: pesoAnt,
         reps_anterior: repsAnt,
-        completada: false,
-        texto_anterior: tieneRef ? `${pesoAnt}kg × ${repsAnt}` : 'Sin marca previa'
+        completada: false
       });
 
       estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: ejercicio.series.length - 1 };
@@ -731,9 +734,8 @@ export function initEntreno() {
   manejarEventosContenedorVivo();
   manejarNavegacionSesionActiva();
 
-  document.getElementById('btn-iniciar-entreno').addEventListener('click', () => cargarEntrenoDelDia());
-  document.getElementById('btn-guardar-sesion').addEventListener('click', finalizarYGuardarEntreno);
-  document.getElementById('btn-finalizar-cabecera')?.addEventListener('click', finalizarYGuardarEntreno);
+  document.getElementById('btn-iniciar-entreno')?.addEventListener('click', () => cargarEntrenoDelDia());
+  document.getElementById('btn-finalizar-entreno')?.addEventListener('click', finalizarYGuardarEntreno);
   document.getElementById('btn-minimizar-entreno')?.addEventListener('click', minimizarEntreno);
   document.getElementById('barra-entreno-minimizada')?.addEventListener('click', expandirEntreno);
   document.getElementById('btn-abrir-descanso')?.addEventListener('click', () => {
@@ -744,6 +746,4 @@ export function initEntreno() {
       iniciarCronometro(descansoDefaultSec);
     }
   });
-  document.getElementById('btn-cancelar-entreno')?.addEventListener('click', cancelarEntrenoActivo);
-  document.getElementById('btn-cancelar-entreno-abajo')?.addEventListener('click', cancelarEntrenoActivo);
 }

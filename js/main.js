@@ -169,7 +169,7 @@ function configurarProteccionNavegacion() {
   asegurarSentinelHistorial();
 
   window.addEventListener('popstate', () => {
-    const cabeceraEntreno = document.getElementById('cabecera-entreno-fija');
+    const overlayEntreno = document.getElementById('active-workout-overlay');
     const appVisible = !document.getElementById('app-view')?.classList.contains('hidden');
 
     if (estaSheetAbierto()) {
@@ -178,7 +178,7 @@ function configurarProteccionNavegacion() {
       return;
     }
 
-    if (appVisible && cabeceraEntreno && !cabeceraEntreno.classList.contains('hidden')) {
+    if (appVisible && overlayEntreno && !overlayEntreno.classList.contains('hidden')) {
       document.getElementById('btn-minimizar-entreno')?.click();
       asegurarSentinelHistorial();
       return;

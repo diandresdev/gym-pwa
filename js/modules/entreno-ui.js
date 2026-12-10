@@ -25,14 +25,16 @@ export function actualizarMetricasEntrenoUI(estado) {
 
   const porcentaje = total > 0 ? Math.round((hechas / total) * 100) : 0;
   const barra = document.getElementById('barra-progreso-series');
-  const texto = document.getElementById('texto-progreso-series');
   const volEl = document.getElementById('aw-volumen-vivo');
   const serEl = document.getElementById('aw-series-vivo');
+  const minSerEl = document.getElementById('min-entreno-series');
+  const minProgEl = document.getElementById('min-entreno-progreso');
 
   if (barra) barra.style.width = `${porcentaje}%`;
-  if (texto) texto.textContent = `${hechas} de ${total} series (${porcentaje}%)`;
   if (volEl) volEl.textContent = `${Math.round(volumen).toLocaleString('es-PE')} kg`;
   if (serEl) serEl.textContent = `${hechas}/${total}`;
+  if (minSerEl) minSerEl.textContent = `${hechas} / ${total} series`;
+  if (minProgEl) minProgEl.style.width = `${porcentaje}%`;
 }
 
 function renderizarStepperEjercicios(estado, soloLectura) {
@@ -136,7 +138,7 @@ function renderizarTarjetaEjercicio(ej, ejIdx, estado, soloLectura, esModoLista)
               <button type="button" class="serie-anterior-btn aw-ant-inline" data-copiar-ej="${ejIdx}" data-copiar-serie="${sIdx}" title="Tocar para copiar valores anteriores">
                 Ant: <strong>${escaparHTML(s.peso_anterior)}×${escaparHTML(s.reps_anterior)}</strong>
               </button>
-            ` : `<span class="muted aw-ant-txt">Sin marca previa</span>`}
+            ` : `<span class="muted aw-ant-txt">Sin marca</span>`}
             <div class="aw-tune-btns">
               <button type="button" class="aw-tune-btn" data-tune-ej="${ejIdx}" data-tune-serie="${sIdx}" data-tune-campo="peso" data-tune-delta="-2.5">-2.5</button>
               <button type="button" class="aw-tune-btn" data-tune-ej="${ejIdx}" data-tune-serie="${sIdx}" data-tune-campo="peso" data-tune-delta="2.5">+2.5</button>
@@ -145,17 +147,7 @@ function renderizarTarjetaEjercicio(ej, ejIdx, estado, soloLectura, esModoLista)
               ${sIdx > 0 ? `<button type="button" class="aw-tune-btn" data-copiar-prev-set="${ejIdx}-${sIdx}" title="Copiar serie anterior">=S${sIdx}</button>` : ''}
             </div>
           </div>
-        ` : (!rirAbierto ? `
-          ${tieneMarcaPrevia && !soloLectura ? `
-            <button type="button" class="serie-anterior-btn" data-copiar-ej="${ejIdx}" data-copiar-serie="${sIdx}" title="Tocar para copiar valores anteriores">
-              Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
-            </button>
-          ` : `
-            <p class="muted serie-anterior">
-              Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
-            </p>
-          `}
-        ` : '')}
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -171,9 +163,11 @@ function renderizarTarjetaEjercicio(ej, ejIdx, estado, soloLectura, esModoLista)
             ${esModoLista && todasHechas ? `<button type="button" class="aw-collapse-btn" data-aw-toggle-collapse="${ejIdx}">✓ Ocultar</button>` : ''}
           </div>
           <h3>${escaparHTML(ej.nombre)}</h3>
+          ${ej.nota ? `<p class="aw-ex-note">📝 ${escaparHTML(ej.nota)}</p>` : ''}
         </div>
         <div class="aw-ej-actions">
           <a href="${escaparHTML(tiktokUrl)}" target="_blank" rel="noopener noreferrer" class="aw-tiktok-link" title="Ver técnica en TikTok">▶ Ver</a>
+          ${!soloLectura ? `<button type="button" class="aw-ex-dots-btn" data-aw-ex-options="${ejIdx}" aria-label="Opciones de ${escaparHTML(ej.nombre)}">•••</button>` : ''}
         </div>
       </div>
 
@@ -223,7 +217,7 @@ function renderizarBarraInferiorEntreno(estado, soloLectura) {
   const accionesComunes = `
     <div class="aw-bottom-actions">
       <button type="button" class="btn btn-outline aw-btn-add-ex" data-aw-open-add="1">+ Añadir ejercicio</button>
-      <button type="button" class="btn btn-danger aw-btn-discard" data-aw-discard="1">Descartar</button>
+      <button type="button" class="btn btn-danger aw-btn-discard" data-aw-discard="1">Descartar rutina</button>
     </div>
   `;
 
@@ -243,14 +237,12 @@ function renderizarBarraInferiorEntreno(estado, soloLectura) {
   }
 }
 
-export function renderizarEntrenoUI(estado, soloLectura, sesionMinimizada) {
+export function renderizarEntrenoUI(estado, soloLectura) {
   const contenedor = document.getElementById('contenedor-series-vivo');
-  const btnGuardar = document.getElementById('btn-guardar-sesion');
   if (!contenedor) return;
 
   if (!estado || !estado.ejercicios.length) {
     contenedor.innerHTML = '';
-    btnGuardar?.classList.add('hidden');
     renderizarBarraInferiorEntreno(null, soloLectura);
     return;
   }
@@ -284,9 +276,6 @@ export function renderizarEntrenoUI(estado, soloLectura, sesionMinimizada) {
   }
 
   renderizarBarraInferiorEntreno(estado, soloLectura);
-  if (btnGuardar) {
-    btnGuardar.classList.toggle('hidden', soloLectura || sesionMinimizada);
-  }
 }
 
 export function abrirSheetAnadirEjercicio({ catalogo, onSeleccionar }) {
@@ -337,5 +326,40 @@ export function abrirSheetAnadirEjercicio({ catalogo, onSeleccionar }) {
     renderLista('');
     searchEl?.addEventListener('input', (e) => renderLista(e.target.value));
     searchEl?.focus();
+  });
+}
+
+export function abrirSheetOpcionesEjercicioEntreno({ ejercicio, puedeQuitar, onGuardarNota, onQuitar }) {
+  const html = `
+    <div class="sheet-rutina-head">
+      <span class="badge">${escaparHTML(ejercicio.grupo_muscular || 'General')}</span>
+      <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 2px;">${escaparHTML(ejercicio.nombre)}</h3>
+      <p class="muted">Opciones rápidas de este ejercicio en la sesión</p>
+    </div>
+    <form id="aw-ex-nota-form" class="gt-sheet-form">
+      <div class="gt-field">
+        <label class="muted" for="aw-ex-nota-input">Nota de sesión (opcional)</label>
+        <input id="aw-ex-nota-input" type="text" maxlength="100" value="${escaparHTML(ejercicio.nota || '')}" placeholder="Ej: Bajar más lento, agarre neutro..." />
+      </div>
+      <div class="gt-sheet-actions">
+        <button type="button" class="btn btn-outline" id="aw-ex-opt-cancel">Cerrar</button>
+        <button type="submit" class="btn">Guardar nota</button>
+      </div>
+      ${puedeQuitar ? `<button type="button" class="btn btn-danger" id="aw-ex-opt-quitar">Quitar ejercicio de esta sesión</button>` : ''}
+    </form>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#aw-ex-opt-cancel')?.addEventListener('click', closeSheet);
+    content.querySelector('#aw-ex-nota-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nota = content.querySelector('#aw-ex-nota-input')?.value.trim() || '';
+      closeSheet();
+      onGuardarNota(nota);
+    });
+    content.querySelector('#aw-ex-opt-quitar')?.addEventListener('click', () => {
+      closeSheet();
+      onQuitar();
+    });
   });
 }

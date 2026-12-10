@@ -70,16 +70,24 @@
 
     <!-- VISTA PRINCIPAL DE LA APP -->
     <div id="app-view" class="hidden">
-      <!-- BARRA FLOTANTE DE ENTRENO MINIMIZADO -->
+      <!-- MINI-PLAYER FLOTANTE DE ENTRENO MINIMIZADO -->
       <button type="button" id="barra-entreno-minimizada" class="minimized-workout-bar hidden">
-        <span class="min-workout-left">
-          <span class="min-workout-dot" aria-hidden="true"></span>
-          <span id="min-entreno-nombre">Entrenamiento en curso</span>
-        </span>
-        <span class="min-workout-right">
-          <strong id="min-entreno-tiempo">00:00</strong>
-          <span class="min-workout-open">Abrir</span>
-        </span>
+        <div class="min-workout-main">
+          <span class="min-workout-left">
+            <span class="min-workout-dot" aria-hidden="true"></span>
+            <span class="min-workout-texts">
+              <strong id="min-entreno-nombre">Entrenamiento en curso</strong>
+              <span id="min-entreno-series" class="muted">0 / 0 series</span>
+            </span>
+          </span>
+          <span class="min-workout-right">
+            <strong id="min-entreno-tiempo">00:00</strong>
+            <span class="min-workout-open">Abrir</span>
+          </span>
+        </div>
+        <div class="min-workout-progress-wrap">
+          <div id="min-entreno-progreso" class="min-workout-progress-fill" style="width: 0%;"></div>
+        </div>
       </button>
 
       <!-- SECCIÓN 1: ENTRENO Y RUTINAS -->
@@ -92,64 +100,10 @@
           <div class="view-header-actions">
             <button type="button" id="btn-restaurar-horario" class="btn-link-amber hidden">Restaurar</button>
             <button type="button" id="btn-toggle-nueva-rutina" class="btn-rutina-nueva">+ Rutina</button>
-            <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
           </div>
         </div>
-        <!-- Cabecera fija visible durante el entrenamiento -->
-        <div id="cabecera-entreno-fija" class="entreno-sticky-header hidden">
-          <div class="entreno-sticky-top">
-            <div class="entreno-sticky-meta">
-              <button type="button" id="btn-minimizar-entreno" class="btn-icon-min" title="Minimizar sesión" aria-label="Minimizar sesión">
-                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
-              </button>
-              <div class="entreno-sticky-titles">
-                <h3 id="titulo-rutina-activa">Entrenamiento</h3>
-                <span class="entreno-elapsed">⏱ <strong id="tiempo-transcurrido">00:00</strong> <span class="entreno-meta-90">• Meta ≤ 90m</span></span>
-              </div>
-            </div>
-            <div class="entreno-sticky-actions">
-              <button type="button" id="btn-abrir-descanso" class="btn btn-outline btn-sm" title="Abrir descanso" aria-label="Abrir cronómetro de descanso">⏱</button>
-              <button type="button" id="btn-finalizar-cabecera" class="btn btn-sm">Finalizar</button>
-              <button type="button" id="btn-cancelar-entreno" class="btn btn-danger btn-sm hidden" title="Salir sin guardar" aria-label="Salir sin guardar">
-                ✕
-              </button>
-            </div>
-          </div>
 
-          <!-- Aviso visual a los 90 minutos -->
-          <div id="aviso-90min" class="aviso-90min hidden" role="status">
-            ⚠️ Llevas 90 minutos o más en esta sesión. Considera finalizar pronto.
-          </div>
-
-          <!-- Barra de progreso en vivo -->
-          <div id="progreso-entreno-wrap" class="entreno-sticky-progreso">
-            <div class="entreno-progreso-texto">
-              <span class="muted">Progreso</span>
-              <strong id="texto-progreso-series">0 de 0 series (0%)</strong>
-            </div>
-            <div class="progress-bar-wrap">
-              <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
-            </div>
-          </div>
-
-          <!-- Sub-barra: Volumen y Modo Enfoque / Lista -->
-          <div class="aw-mode-bar">
-            <div class="aw-metrics-inline">
-              <span class="muted">Vol: <strong id="aw-volumen-vivo">0 kg</strong></span>
-              <span class="muted">•</span>
-              <span class="muted">Series: <strong id="aw-series-vivo">0/0</strong></span>
-            </div>
-            <div class="aw-mode-switch" role="group" aria-label="Modo de visualización">
-              <button type="button" id="btn-aw-enfoque" class="aw-mode-btn active" data-aw-mode="focus" aria-pressed="true">Enfoque</button>
-              <button type="button" id="btn-aw-lista" class="aw-mode-btn" data-aw-mode="list" aria-pressed="false">Lista</button>
-            </div>
-          </div>
-
-          <!-- Stepper horizontal de ejercicios -->
-          <div id="aw-exercise-stepper" class="aw-stepper" role="tablist" aria-label="Ejercicios de la sesión"></div>
-        </div>
-
-        <!-- Tarjeta de inicio / Semana Flexible (cuando no hay entrenamiento activo) -->
+        <!-- Tarjeta de inicio / Semana Flexible -->
         <div id="tarjeta-inicio-entreno" class="week-wrap-block">
           <div class="card week-strip-card">
             <div id="tira-semana" class="week-strip" role="tablist" aria-label="Días de la semana"></div>
@@ -158,29 +112,16 @@
           <div id="dia-seleccionado-detalle" class="selected-day-card">
             <div class="selected-day-top">
               <div>
-                <p id="dia-seleccionado-sub" class="selected-day-sub muted"></p>
+                <p id="dia-seleccionado-sub" class="selected-day-sub"></p>
                 <h3 id="titulo-entreno-hoy">Entrenamiento de Hoy</h3>
+                <p id="subtitulo-entreno-hoy" class="muted selected-day-desc">Selecciona el día o inicia tu rutina programada</p>
               </div>
-              <span id="estado-rutina-dia" class="badge hidden">Planificada</span>
+              <button type="button" id="btn-dia-opciones" class="routine-dots-circle" aria-label="Opciones de rutina">•••</button>
             </div>
-            <p id="subtitulo-entreno-hoy" class="muted selected-day-desc">Selecciona el día o inicia tu rutina programada</p>
 
-            <button type="button" id="btn-iniciar-entreno" class="btn">⚡ Empezar Entrenamiento</button>
-
-            <div id="acciones-dia-extra" class="selected-day-actions hidden"></div>
+            <button type="button" id="btn-iniciar-entreno" class="btn">▶ Empezar ahora</button>
           </div>
         </div>
-
-        <div id="contenedor-series-vivo"></div>
-
-        <div id="aw-bottom-bar" class="aw-bottom-bar hidden"></div>
-
-        <button type="button" id="btn-guardar-sesion" class="btn hidden" style="margin-top: 14px;">
-          ✓ Finalizar y Guardar Entrenamiento
-        </button>
-        <button type="button" id="btn-cancelar-entreno-abajo" class="btn btn-danger hidden" style="margin-top: 10px;">
-          ✕ Salir sin guardar entrenamiento
-        </button>
 
         <!-- RUTINAS Y DÍAS (integrado dentro de Entreno) -->
         <div id="sec-rutinas" class="rutinas-en-entreno">
@@ -203,7 +144,6 @@
               <button type="button" id="subtab-hist-btn" class="tab-btn active" data-subtab-hist="lista" role="tab" aria-selected="true">Carpetas</button>
               <button type="button" id="subtab-prog-btn" class="tab-btn" data-subtab-hist="graficas" role="tab" aria-selected="false">Gráficas</button>
             </div>
-            <button type="button" class="icon-btn" data-toggle-tema="1" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
           </div>
         </div>
 
@@ -274,7 +214,6 @@
               <svg id="icon-ex-view-grid" class="ex-view-icon hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
             </button>
             <button type="button" id="btn-toggle-nuevo-ejercicio" class="btn btn-crear-ej">+ Nuevo</button>
-            <button type="button" class="icon-btn" data-toggle-tema="1" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
           </div>
         </div>
 
@@ -297,9 +236,6 @@
       <section id="sec-perfil" class="hidden">
         <div class="view-header">
           <h2 class="view-title">Perfil</h2>
-          <div class="view-header-actions">
-            <button type="button" class="icon-btn" data-toggle-tema="1" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
-          </div>
         </div>
         <!-- Aviso de solo lectura cuando se visualiza un perfil compartido -->
         <div id="perfil-badge-lectura" class="card perfil-lectura-banner hidden">
@@ -412,36 +348,84 @@
     </div>
   </div>
 
-  <!-- TEMPORIZADOR DE DESCANSO ACOPLADO -->
-  <div id="barra-cronometro" class="timer-banner timer-banner-docked hidden">
-    <div class="timer-header">
-      <div class="timer-title-wrap">
-        <span class="timer-dot" aria-hidden="true"></span>
-        <span class="timer-label">Descanso</span>
-        <button type="button" id="btn-rest-presets" class="timer-presets-btn" aria-expanded="false">Duración ▾</button>
+  <!-- ENTRENAMIENTO ACTIVO A PANTALLA COMPLETA -->
+  <div id="active-workout-overlay" class="aw-overlay hidden">
+    <div class="aw-overlay-shell">
+      <div id="cabecera-entreno-fija" class="aw-sticky-header">
+        <div class="aw-header-row">
+          <button type="button" id="btn-minimizar-entreno" class="btn-icon-min" title="Minimizar sesión" aria-label="Minimizar sesión">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+          </button>
+
+          <div class="aw-header-center">
+            <h3 id="titulo-rutina-activa">Entrenamiento</h3>
+            <div class="aw-header-clock">
+              <span id="tiempo-transcurrido">00:00</span>
+              <span id="aviso-90min" class="aw-90min-pill hidden" role="status">≥90m</span>
+            </div>
+          </div>
+
+          <div class="aw-header-right">
+            <button type="button" id="btn-abrir-descanso" class="aw-rest-open-btn" title="Abrir descanso" aria-label="Abrir cronómetro de descanso">⏱</button>
+            <button type="button" id="btn-finalizar-entreno" class="btn btn-sm aw-finish-btn">Terminar</button>
+          </div>
+        </div>
+
+        <div class="aw-progress-3px">
+          <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
+        </div>
+
+        <div class="aw-mode-bar">
+          <div class="aw-metrics-inline">
+            <span class="muted">Vol <strong id="aw-volumen-vivo">0 kg</strong></span>
+            <span class="muted">•</span>
+            <span class="muted">Series <strong id="aw-series-vivo">0/0</strong></span>
+          </div>
+          <div class="aw-mode-switch" role="group" aria-label="Modo de visualización">
+            <button type="button" id="btn-aw-enfoque" class="aw-mode-btn active" data-aw-mode="focus" aria-pressed="true">Enfoque</button>
+            <button type="button" id="btn-aw-lista" class="aw-mode-btn" data-aw-mode="list" aria-pressed="false">Lista</button>
+          </div>
+        </div>
+
+        <div id="aw-exercise-stepper" class="aw-stepper" role="tablist" aria-label="Ejercicios de la sesión"></div>
       </div>
-      <button type="button" id="btn-minimizar-timer" class="timer-min-btn" title="Minimizar descanso" aria-label="Minimizar descanso">—</button>
-    </div>
 
-    <div class="timer-display-wrap">
-      <strong id="tiempo-restante">01:30</strong>
-      <div class="timer-progress-wrap">
-        <div id="barra-progreso-descanso" class="timer-progress-fill" style="width: 100%;"></div>
+      <div id="contenedor-series-vivo" class="aw-exercises-scroll"></div>
+
+      <!-- TEMPORIZADOR DE DESCANSO ACOPLADO -->
+      <div id="barra-cronometro" class="timer-banner timer-banner-docked hidden">
+        <div class="timer-header">
+          <div class="timer-title-wrap">
+            <span class="timer-dot" aria-hidden="true"></span>
+            <span class="timer-label">Descanso</span>
+            <button type="button" id="btn-rest-presets" class="timer-presets-btn" aria-expanded="false">Duración ▾</button>
+          </div>
+          <button type="button" id="btn-minimizar-timer" class="timer-min-btn" title="Minimizar descanso" aria-label="Minimizar descanso">—</button>
+        </div>
+
+        <div class="timer-display-wrap">
+          <strong id="tiempo-restante">01:30</strong>
+          <div class="timer-progress-wrap">
+            <div id="barra-progreso-descanso" class="timer-progress-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div class="timer-controls timer-controls-4">
+          <button type="button" id="btn-rest-minus" class="btn btn-outline btn-sm">-15s</button>
+          <button type="button" id="btn-rest-plus" class="btn btn-outline btn-sm">+15s</button>
+          <button type="button" id="btn-pausar-timer" class="btn btn-outline btn-sm">Pausar</button>
+          <button type="button" id="btn-saltar-timer" class="btn btn-sm">Saltar</button>
+        </div>
+
+        <div id="rest-presets-drawer" class="timer-presets-drawer hidden">
+          <button type="button" class="timer-preset-pill" data-rest-preset="60">60s</button>
+          <button type="button" class="timer-preset-pill" data-rest-preset="90">90s</button>
+          <button type="button" class="timer-preset-pill" data-rest-preset="120">120s</button>
+          <button type="button" class="timer-preset-pill" data-rest-preset="180">180s</button>
+        </div>
       </div>
-    </div>
 
-    <div class="timer-controls timer-controls-4">
-      <button type="button" id="btn-rest-minus" class="btn btn-outline btn-sm">-15s</button>
-      <button type="button" id="btn-rest-plus" class="btn btn-outline btn-sm">+15s</button>
-      <button type="button" id="btn-pausar-timer" class="btn btn-outline btn-sm">Pausar</button>
-      <button type="button" id="btn-saltar-timer" class="btn btn-sm">Saltar</button>
-    </div>
-
-    <div id="rest-presets-drawer" class="timer-presets-drawer hidden">
-      <button type="button" class="timer-preset-pill" data-rest-preset="60">60s</button>
-      <button type="button" class="timer-preset-pill" data-rest-preset="90">90s</button>
-      <button type="button" class="timer-preset-pill" data-rest-preset="120">120s</button>
-      <button type="button" class="timer-preset-pill" data-rest-preset="180">180s</button>
+      <div id="aw-bottom-bar" class="aw-bottom-bar hidden"></div>
     </div>
   </div>
 

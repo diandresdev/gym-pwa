@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v2.2'; // Incrementado tras pulido visual Meta 4
+const CACHE_NAME = 'gym-track-v2.3'; // Incrementado tras overlay fullscreen y limpieza 1:1
 const ASSETS = [
   '/',
   '/index.html',
