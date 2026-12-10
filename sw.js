@@ -1,11 +1,17 @@
-const CACHE_NAME = 'gym-track-v2.0'; // Cambia este número si alguna vez necesitas forzar un borrado manual extremo
+const CACHE_NAME = 'gym-track-v2.1'; // Incrementado al añadir entreno-ui.js
 const ASSETS = [
   '/',
   '/index.html',
   '/css/main.css',
   '/css/components.css',
   '/css/variables.css',
-  '/js/main.js'
+  '/js/main.js',
+  '/js/modules/entreno-ui.js',
+  '/js/modules/entreno.js',
+  '/js/modules/progreso.js',
+  '/js/modules/ejercicios.js',
+  '/js/modules/rutinas.js',
+  '/js/modules/timer.js'
 ];
 
 // 1. Instalar y forzar el control inmediato

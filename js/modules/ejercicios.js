@@ -2,6 +2,7 @@ import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { escaparHTML } from '../core/utils.js';
 import { cargarRutinas } from './rutinas.js';
+import { openSheet, closeSheet, mostrarToast } from '../main.js';
 
 const PLANTILLA_BASE = {
   ejercicios: [
@@ -68,6 +69,10 @@ let ejerciciosCache = [];
 let filtroTexto = '';
 let filtroGrupo = 'Todos';
 let mostrarFormularioNuevo = false;
+
+export function obtenerEjerciciosCache() {
+  return [...ejerciciosCache];
+}
 
 function normalizarTexto(valor) {
   return String(valor || '')
@@ -161,7 +166,7 @@ function renderizarListaEjercicios() {
     const grupo = ej.grupo_muscular || 'General';
     const equipo = ej.equipo ? ` • ${escaparHTML(ej.equipo)}` : '';
     return `
-      <div class="ejercicio-card">
+      <div class="ejercicio-card ejercicio-card-clickable" data-ej-card="${escaparHTML(ej.id)}">
         <div class="ejercicio-info">
           <p class="ejercicio-nombre">${escaparHTML(ej.nombre)}</p>
           <p class="ejercicio-meta">
@@ -172,6 +177,83 @@ function renderizarListaEjercicios() {
       </div>
     `;
   }).join('');
+}
+
+async function abrirDetalleEjercicioSheet(ejId) {
+  const ej = ejerciciosCache.find(item => String(item.id) === String(ejId));
+  if (!ej) return;
+  const soloLectura = AppState.esModoLectura();
+  const targetId = AppState.obtenerTargetId();
+
+  let historialHtml = '<p class="muted" style="text-align: center; padding: 12px 0;">Cargando marcas recientes...</p>';
+  const renderSheet = (contenidoHistorial) => {
+    const tiktokUrl = `https://www.tiktok.com/search?q=${encodeURIComponent(ej.nombre)}`;
+    openSheet(`
+      <div class="ej-detail-head">
+        <span class="badge">${escaparHTML(ej.grupo_muscular || 'General')}</span>
+        <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 4px;">${escaparHTML(ej.nombre)}</h3>
+        ${ej.equipo ? `<p class="muted">${escaparHTML(ej.equipo)}</p>` : ''}
+      </div>
+      <div class="ej-detail-history">${contenidoHistorial}</div>
+      <div class="ej-detail-actions">
+        <a href="${escaparHTML(tiktokUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">▶ Ver videos en TikTok</a>
+        <button type="button" class="btn" id="ej-sheet-ver-grafica">📈 Ver gráfica de progreso</button>
+        ${!soloLectura ? `<button type="button" class="btn btn-danger" id="ej-sheet-eliminar">Eliminar ejercicio</button>` : ''}
+      </div>
+    `, (content) => {
+      content.querySelector('#ej-sheet-ver-grafica')?.addEventListener('click', () => {
+        const selectGrafico = document.getElementById('filtro-ejercicio-grafico');
+        if (selectGrafico) {
+          selectGrafico.value = String(ej.id);
+          selectGrafico.dispatchEvent(new Event('change'));
+        }
+        closeSheet();
+        document.querySelector('.nav-item[data-sec="historial"]')?.click();
+        document.getElementById('subtab-prog-btn')?.click();
+      });
+
+      content.querySelector('#ej-sheet-eliminar')?.addEventListener('click', async () => {
+        if (AppState.esModoLectura()) return;
+        try {
+          await peticionAPI('ejercicios.php', 'POST', { accion: 'eliminar', id: ej.id });
+          closeSheet();
+          mostrarToast('Ejercicio eliminado', 'info');
+          await cargarEjercicios();
+          await cargarRutinas();
+        } catch (err) {
+          mostrarToast('No se pudo borrar: ' + err.message, 'error');
+        }
+      });
+    });
+  };
+
+  renderSheet(historialHtml);
+
+  try {
+    const puntos = await peticionAPI(`progreso.php?accion=grafico&usuario_id=${targetId}&ejercicio_id=${ej.id}`);
+    const lista = Array.isArray(puntos) ? puntos.slice(-4).reverse() : [];
+    if (!lista.length) {
+      historialHtml = '<p class="muted ej-detail-empty">Aún no hay sesiones registradas para este ejercicio.</p>';
+    } else {
+      historialHtml = lista.map(p => `
+        <div class="ej-detail-row">
+          <div>
+            <strong>${escaparHTML(p.fecha || p.mes || '')}</strong>
+            <p class="muted">${escaparHTML(p.rutina_nombre || 'Entrenamiento')}</p>
+          </div>
+          <div class="ej-detail-nums">
+            <strong class="ej-detail-pr">${escaparHTML(p.peso_maximo)} kg</strong>
+            <span class="muted">Vol: ${Math.round(Number(p.volumen) || 0)} kg</span>
+          </div>
+        </div>
+      `).join('');
+    }
+    const cont = document.querySelector('#gt-sheet-content .ej-detail-history');
+    if (cont) cont.innerHTML = historialHtml;
+  } catch (_) {
+    const cont = document.querySelector('#gt-sheet-content .ej-detail-history');
+    if (cont) cont.innerHTML = '<p class="muted ej-detail-empty">No se pudieron consultar las marcas previas.</p>';
+  }
 }
 
 export async function cargarEjercicios() {
@@ -237,17 +319,24 @@ export function initEjercicios() {
 
   document.getElementById('lista-ejercicios')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-del-ej]');
-    if (!btn || AppState.esModoLectura()) return;
+    if (btn) {
+      if (AppState.esModoLectura()) return;
+      try {
+        await peticionAPI('ejercicios.php', 'POST', {
+          accion: 'eliminar',
+          id: btn.dataset.delEj
+        });
+        await cargarEjercicios();
+        await cargarRutinas();
+      } catch (err) {
+        alert('No se pudo borrar el ejercicio: ' + err.message);
+      }
+      return;
+    }
 
-    try {
-      await peticionAPI('ejercicios.php', 'POST', {
-        accion: 'eliminar',
-        id: btn.dataset.delEj
-      });
-      await cargarEjercicios();
-      await cargarRutinas();
-    } catch (err) {
-      alert('No se pudo borrar el ejercicio: ' + err.message);
+    const card = e.target.closest('[data-ej-card]');
+    if (card) {
+      abrirDetalleEjercicioSheet(card.dataset.ejCard);
     }
   });
 

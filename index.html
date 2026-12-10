@@ -137,6 +137,22 @@
               <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
             </div>
           </div>
+
+          <!-- Sub-barra: Volumen y Modo Enfoque / Lista -->
+          <div class="aw-mode-bar">
+            <div class="aw-metrics-inline">
+              <span class="muted">Vol: <strong id="aw-volumen-vivo">0 kg</strong></span>
+              <span class="muted">•</span>
+              <span class="muted">Series: <strong id="aw-series-vivo">0/0</strong></span>
+            </div>
+            <div class="aw-mode-switch" role="group" aria-label="Modo de visualización">
+              <button type="button" id="btn-aw-enfoque" class="aw-mode-btn active" data-aw-mode="focus" aria-pressed="true">Enfoque</button>
+              <button type="button" id="btn-aw-lista" class="aw-mode-btn" data-aw-mode="list" aria-pressed="false">Lista</button>
+            </div>
+          </div>
+
+          <!-- Stepper horizontal de ejercicios -->
+          <div id="aw-exercise-stepper" class="aw-stepper" role="tablist" aria-label="Ejercicios de la sesión"></div>
         </div>
 
         <!-- Tarjeta de inicio / Semana Flexible (cuando no hay entrenamiento activo) -->
@@ -184,6 +200,8 @@
 
         <div id="contenedor-series-vivo"></div>
 
+        <div id="aw-bottom-bar" class="aw-bottom-bar hidden"></div>
+
         <button type="button" id="btn-guardar-sesion" class="btn hidden" style="margin-top: 14px;">
           ✓ Finalizar y Guardar Entrenamiento
         </button>
@@ -216,7 +234,7 @@
             <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
           </div>
 
-          <div id="lista-rutinas" class="rutinas-lista"></div>
+          <div id="lista-rutinas" class="rutinas-lista rutinas-grid-2x2"></div>
 
           <div id="card-asignar-ejercicio" class="card">
             <h3>Asignar Ejercicio a Día</h3>
@@ -261,17 +279,22 @@
 
             <div class="stats-grid">
               <div class="stat-box">
-                <span class="muted" style="font-size: 0.72rem;">Días Activos</span>
+                <span class="muted" style="font-size: 0.75rem;">Días Activos</span>
                 <strong id="stat-dias">0</strong>
               </div>
               <div class="stat-box">
-                <span class="muted" style="font-size: 0.72rem;">Series Totales</span>
+                <span class="muted" style="font-size: 0.75rem;">Series Totales</span>
                 <strong id="stat-series">0</strong>
               </div>
               <div class="stat-box">
-                <span class="muted" style="font-size: 0.72rem;">Volumen (kg)</span>
+                <span class="muted" style="font-size: 0.75rem;">Volumen (kg)</span>
                 <strong id="stat-volumen">0</strong>
               </div>
+            </div>
+
+            <div class="tabs hist-folder-tabs" role="tablist" aria-label="Organizar historial">
+              <button type="button" id="hist-mode-routine" class="tab-btn active" data-hist-mode="routine" role="tab" aria-selected="true">📁 Por Rutina</button>
+              <button type="button" id="hist-mode-date" class="tab-btn" data-hist-mode="date" role="tab" aria-selected="false">📅 Por Fecha</button>
             </div>
 
             <div id="contenedor-historial-fechas">
@@ -299,11 +322,15 @@
 
           <div class="card">
             <div class="chart-card-header">
-              <h3 id="titulo-grafico-progreso">Evolución</h3>
+              <div>
+                <h3 id="titulo-grafico-progreso">Evolución</h3>
+                <span id="chart-sessions-count" class="muted" style="font-size: 0.78rem;">0 sesiones</span>
+              </div>
               <span id="badge-pr-grafico" class="badge badge-pr">PR: --</span>
             </div>
             <div class="chart-wrap">
               <canvas id="grafico-pesos" height="210"></canvas>
+              <div id="svg-chart-fallback" class="chart-svg-wrap hidden"></div>
               <div id="grafico-estado-vacio" class="chart-empty hidden">
                 <p class="muted">Aún no hay series registradas para este ejercicio.</p>
               </div>
@@ -480,27 +507,36 @@
     </div>
   </div>
 
-  <!-- VENTANA FLOTANTE DE DESCANSO -->
-  <div id="barra-cronometro" class="timer-banner hidden">
+  <!-- TEMPORIZADOR DE DESCANSO ACOPLADO -->
+  <div id="barra-cronometro" class="timer-banner timer-banner-docked hidden">
     <div class="timer-header">
       <div class="timer-title-wrap">
         <span class="timer-dot" aria-hidden="true"></span>
         <span class="timer-label">Descanso</span>
+        <button type="button" id="btn-rest-presets" class="timer-presets-btn" aria-expanded="false">Duración ▾</button>
       </div>
       <button type="button" id="btn-minimizar-timer" class="timer-min-btn" title="Minimizar descanso" aria-label="Minimizar descanso">—</button>
     </div>
 
     <div class="timer-display-wrap">
-      <strong id="tiempo-restante">02:00</strong>
+      <strong id="tiempo-restante">01:30</strong>
       <div class="timer-progress-wrap">
         <div id="barra-progreso-descanso" class="timer-progress-fill" style="width: 100%;"></div>
       </div>
     </div>
 
-    <div class="timer-controls">
+    <div class="timer-controls timer-controls-4">
       <button type="button" id="btn-rest-minus" class="btn btn-outline btn-sm">-15s</button>
       <button type="button" id="btn-rest-plus" class="btn btn-outline btn-sm">+15s</button>
+      <button type="button" id="btn-pausar-timer" class="btn btn-outline btn-sm">Pausar</button>
       <button type="button" id="btn-saltar-timer" class="btn btn-sm">Saltar</button>
+    </div>
+
+    <div id="rest-presets-drawer" class="timer-presets-drawer hidden">
+      <button type="button" class="timer-preset-pill" data-rest-preset="60">60s</button>
+      <button type="button" class="timer-preset-pill" data-rest-preset="90">90s</button>
+      <button type="button" class="timer-preset-pill" data-rest-preset="120">120s</button>
+      <button type="button" class="timer-preset-pill" data-rest-preset="180">180s</button>
     </div>
   </div>
 
@@ -556,6 +592,7 @@
   <!-- NOTIFICACIONES TOAST -->
   <div id="gt-toast-container" class="gt-toast-container" aria-live="polite"></div>
 
+  <script type="module" src="js/modules/entreno-ui.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

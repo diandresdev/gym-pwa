@@ -1,5 +1,6 @@
 let intervaloTimer = null;
 let tiempoFinMs = 0;
+let pausadoRestanteMs = 0;
 let duracionTotalMs = 90000;
 let timerMinimizado = false;
 let wakeLock = null;
@@ -114,17 +115,22 @@ function formatearSegundos(totalSegundos) {
 function renderizarVisibilidadCronometro() {
   const barra = document.getElementById('barra-cronometro');
   const pildora = document.getElementById('pildora-descanso');
-  const activo = tiempoFinMs > 0;
+  const btnPausar = document.getElementById('btn-pausar-timer');
+  const activo = tiempoFinMs > 0 || pausadoRestanteMs > 0;
 
   if (barra) barra.classList.toggle('hidden', !activo || timerMinimizado);
   if (pildora) pildora.classList.toggle('hidden', !activo || !timerMinimizado);
+  if (btnPausar) btnPausar.textContent = pausadoRestanteMs > 0 ? 'Reanudar' : 'Pausar';
+  document.body.classList.toggle('has-docked-timer', Boolean(activo && !timerMinimizado));
 }
 
 // Calcula siempre contra tiempoFinMs para no depender de ticks de setInterval
 function actualizarCronometro() {
-  if (tiempoFinMs <= 0) return;
+  if (tiempoFinMs <= 0 && pausadoRestanteMs <= 0) return;
 
-  const restanteMs = Math.max(0, tiempoFinMs - Date.now());
+  const restanteMs = pausadoRestanteMs > 0
+    ? pausadoRestanteMs
+    : Math.max(0, tiempoFinMs - Date.now());
   const restanteSeg = Math.ceil(restanteMs / 1000);
   const texto = formatearSegundos(restanteSeg);
 
@@ -139,7 +145,7 @@ function actualizarCronometro() {
     barraProgreso.style.width = `${pct}%`;
   }
 
-  if (restanteSeg <= 0) {
+  if (pausadoRestanteMs <= 0 && restanteSeg <= 0) {
     // Detener antes de sonar evita alarmas duplicadas si coinciden eventos al volver
     detenerCronometro();
     emitirAlarmaFinDescanso();
@@ -147,25 +153,55 @@ function actualizarCronometro() {
 }
 
 export function estaCronometroActivo() {
-  return tiempoFinMs > 0;
+  return tiempoFinMs > 0 || pausadoRestanteMs > 0;
 }
 
 export function minimizarCronometro() {
-  if (tiempoFinMs <= 0) return;
+  if (!estaCronometroActivo()) return;
   timerMinimizado = true;
   renderizarVisibilidadCronometro();
 }
 
 export function expandirCronometro() {
-  if (tiempoFinMs <= 0) return;
+  if (!estaCronometroActivo()) return;
   timerMinimizado = false;
   renderizarVisibilidadCronometro();
   actualizarCronometro();
 }
 
-export function ajustarCronometro(deltaSegundos) {
-  if (tiempoFinMs <= 0) return;
+export function pausarReanudarCronometro() {
+  if (!estaCronometroActivo()) return;
   obtenerAudioContext();
+
+  if (pausadoRestanteMs > 0) {
+    tiempoFinMs = Date.now() + pausadoRestanteMs;
+    pausadoRestanteMs = 0;
+    if (!intervaloTimer) {
+      intervaloTimer = setInterval(actualizarCronometro, 300);
+    }
+  } else {
+    pausadoRestanteMs = Math.max(1000, tiempoFinMs - Date.now());
+    tiempoFinMs = 0;
+    if (intervaloTimer) {
+      clearInterval(intervaloTimer);
+      intervaloTimer = null;
+    }
+  }
+  renderizarVisibilidadCronometro();
+  actualizarCronometro();
+}
+
+export function ajustarCronometro(deltaSegundos) {
+  if (!estaCronometroActivo()) return;
+  obtenerAudioContext();
+
+  if (pausadoRestanteMs > 0) {
+    pausadoRestanteMs = Math.max(1000, pausadoRestanteMs + deltaSegundos * 1000);
+    if (pausadoRestanteMs > duracionTotalMs) duracionTotalMs = pausadoRestanteMs;
+    actualizarCronometro();
+    return;
+  }
+
   tiempoFinMs += deltaSegundos * 1000;
   const restanteMs = tiempoFinMs - Date.now();
   if (restanteMs > duracionTotalMs) {
@@ -183,6 +219,7 @@ export function iniciarCronometro(segundos = null) {
     : Number(segundos);
   duracionTotalMs = Math.max(1000, segsFinal * 1000);
   tiempoFinMs = Date.now() + duracionTotalMs;
+  pausadoRestanteMs = 0;
   timerMinimizado = false;
   renderizarVisibilidadCronometro();
 
@@ -192,11 +229,14 @@ export function iniciarCronometro(segundos = null) {
 
 export function detenerCronometro() {
   tiempoFinMs = 0;
+  pausadoRestanteMs = 0;
   timerMinimizado = false;
   if (intervaloTimer) {
     clearInterval(intervaloTimer);
     intervaloTimer = null;
   }
+  document.getElementById('rest-presets-drawer')?.classList.add('hidden');
+  document.getElementById('btn-rest-presets')?.setAttribute('aria-expanded', 'false');
   renderizarVisibilidadCronometro();
 }
 
@@ -205,8 +245,27 @@ export function initTimer() {
   document.getElementById('btn-saltar-pildora')?.addEventListener('click', detenerCronometro);
   document.getElementById('btn-minimizar-timer')?.addEventListener('click', minimizarCronometro);
   document.getElementById('btn-expandir-timer')?.addEventListener('click', expandirCronometro);
+  document.getElementById('btn-pausar-timer')?.addEventListener('click', pausarReanudarCronometro);
   document.getElementById('btn-rest-minus')?.addEventListener('click', () => ajustarCronometro(-15));
   document.getElementById('btn-rest-plus')?.addEventListener('click', () => ajustarCronometro(15));
+
+  document.getElementById('btn-rest-presets')?.addEventListener('click', () => {
+    const drawer = document.getElementById('rest-presets-drawer');
+    const btn = document.getElementById('btn-rest-presets');
+    if (!drawer) return;
+    const abrir = drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !abrir);
+    btn?.setAttribute('aria-expanded', String(abrir));
+  });
+
+  document.getElementById('rest-presets-drawer')?.addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-rest-preset]');
+    if (!pill) return;
+    const segs = Number(pill.dataset.restPreset);
+    if (segs > 0) {
+      iniciarCronometro(segs);
+    }
+  });
 
   // Si el usuario vuelve a abrir la pantalla o la app, recalcula y dispara alarma si ya venció
   document.addEventListener('visibilitychange', () => {

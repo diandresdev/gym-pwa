@@ -1,11 +1,17 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { escaparHTML } from '../core/utils.js';
+import { openSheet, closeSheet } from '../main.js';
 
 let instanciaGrafico = null;
 let rangoActual = 'semana';
 let metricaActual = 'peso_maximo';
 let subtabActual = 'lista';
+let modoCarpetas = 'routine'; // 'routine' | 'date'
+let rutinaCarpetaAbierta = null;
+let subcarpetasAbiertas = {};
+let sesionesCache = [];
+let csvDetalleCache = { targetId: null, filas: null };
 
 const METRICAS_CONFIG = {
   peso_maximo: { label: 'Peso Máximo (kg)', prPrefix: 'PR' },
@@ -33,8 +39,333 @@ function formatearFecha(fechaStr, opciones) {
   return fecha.toLocaleDateString('es-PE', opciones);
 }
 
+function obtenerClaveMes(fechaStr) {
+  return String(fechaStr || '').slice(0, 7) || 'sin-fecha';
+}
+
+function obtenerEtiquetaMes(fechaStr) {
+  if (!fechaStr) return 'Sin fecha';
+  const f = new Date(`${fechaStr}T12:00:00`);
+  if (Number.isNaN(f.getTime())) return fechaStr;
+  const texto = f.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+function obtenerEtiquetaSemanaMes(fechaStr) {
+  const f = new Date(`${fechaStr}T12:00:00`);
+  if (Number.isNaN(f.getTime())) return 'Semana 1';
+  const semana = Math.ceil(f.getDate() / 7);
+  return `Semana ${semana}`;
+}
+
+function obtenerInsigniaDia(fechaStr) {
+  const f = new Date(`${fechaStr}T12:00:00`);
+  if (Number.isNaN(f.getTime())) {
+    return { dia: '--', mes: '', diaSemana: '' };
+  }
+  return {
+    dia: String(f.getDate()).padStart(2, '0'),
+    mes: f.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '').toUpperCase(),
+    diaSemana: f.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')
+  };
+}
+
+function formatearFechaRelativa(fechaStr) {
+  if (!fechaStr) return '';
+  const hoy = new Date();
+  const f = new Date(`${fechaStr}T12:00:00`);
+  if (Number.isNaN(f.getTime())) return fechaStr;
+  const hoyMed = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 12, 0, 0);
+  const diffDias = Math.round((hoyMed - f) / 86400000);
+  if (diffDias === 0) return 'Hoy';
+  if (diffDias === 1) return 'Ayer';
+  if (diffDias > 1 && diffDias < 7) return `Hace ${diffDias} días`;
+  return formatearFecha(fechaStr, { day: 'numeric', month: 'short' });
+}
+
+function renderizarFilaSesion(ses, mostrarTagRutina) {
+  const ins = obtenerInsigniaDia(ses.fecha_dia);
+  const durTxt = formatearDuracionSeg(ses.duracion_sec);
+  const meta = `${ins.diaSemana}${durTxt ? ` • ${durTxt}` : ''}`;
+
+  return `
+    <button type="button" class="hist-session-row" data-hist-sesion="${escaparHTML(ses.sesion_key)}">
+      <div class="hist-session-left">
+        <div class="hist-day-badge">
+          <strong>${escaparHTML(ins.dia)}</strong>
+          <span>${escaparHTML(ins.mes)}</span>
+        </div>
+        <div class="hist-session-info">
+          <div class="hist-session-title-row">
+            <strong>${escaparHTML(meta)}</strong>
+            ${mostrarTagRutina ? `<span class="badge">${escaparHTML(ses.rutina_nombre)}</span>` : ''}
+          </div>
+          <span class="muted">${ses.totalSeries} ${ses.totalSeries === 1 ? 'serie' : 'series'} • ${ses.ejercicios.length} ej.</span>
+        </div>
+      </div>
+      <div class="hist-session-right">
+        <strong class="hist-session-vol">${Math.round(ses.totalVolumen).toLocaleString('es-PE')} kg</strong>
+        <span class="hist-session-chev" aria-hidden="true">›</span>
+      </div>
+    </button>
+  `;
+}
+
+function renderizarCarpetasHistorial() {
+  const contenedor = document.getElementById('contenedor-historial-fechas');
+  if (!contenedor) return;
+
+  const btnRut = document.getElementById('hist-mode-routine');
+  const btnDate = document.getElementById('hist-mode-date');
+  if (btnRut) {
+    const activo = modoCarpetas === 'routine';
+    btnRut.classList.toggle('active', activo);
+    btnRut.setAttribute('aria-selected', String(activo));
+  }
+  if (btnDate) {
+    const activo = modoCarpetas === 'date';
+    btnDate.classList.toggle('active', activo);
+    btnDate.setAttribute('aria-selected', String(activo));
+  }
+
+  if (!sesionesCache.length) {
+    contenedor.innerHTML = `
+      <div class="card historial-vacio">
+        <p class="muted">Aún no tienes entrenamientos registrados en ${rangoActual === 'semana' ? 'esta semana' : 'este mes'}.</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (modoCarpetas === 'routine') {
+    const porRutina = {};
+    sesionesCache.forEach(s => {
+      const nombre = s.rutina_nombre || 'Entrenamiento';
+      if (!porRutina[nombre]) porRutina[nombre] = [];
+      porRutina[nombre].push(s);
+    });
+
+    if (!rutinaCarpetaAbierta || !porRutina[rutinaCarpetaAbierta]) {
+      rutinaCarpetaAbierta = null;
+      const nombres = Object.keys(porRutina);
+      contenedor.innerHTML = `
+        <div class="hist-folders-grid">
+          ${nombres.map(nombre => {
+            const lista = porRutina[nombre];
+            const ultima = lista[0];
+            return `
+              <button type="button" class="hist-folder-card" data-open-rutina-folder="${escaparHTML(nombre)}">
+                <div class="hist-folder-top">
+                  <span class="hist-folder-icon" aria-hidden="true">📁</span>
+                  <span class="badge">${lista.length} ses.</span>
+                </div>
+                <div class="hist-folder-meta">
+                  <strong>${escaparHTML(nombre)}</strong>
+                  <span class="muted">${escaparHTML(formatearFechaRelativa(ultima.fecha_dia))}</span>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    const listaRut = porRutina[rutinaCarpetaAbierta];
+    const porMes = {};
+    const ordenMeses = [];
+    listaRut.forEach(s => {
+      const mKey = obtenerClaveMes(s.fecha_dia);
+      if (!porMes[mKey]) {
+        porMes[mKey] = { label: obtenerEtiquetaMes(s.fecha_dia), sesiones: [] };
+        ordenMeses.push(mKey);
+      }
+      porMes[mKey].sesiones.push(s);
+    });
+
+    contenedor.innerHTML = `
+      <div class="hist-breadcrumb">
+        <button type="button" class="hist-back-btn" data-hist-back="1">‹ Carpetas</button>
+        <div class="hist-breadcrumb-right">
+          <strong>${escaparHTML(rutinaCarpetaAbierta)}</strong>
+          <span class="badge">${listaRut.length}</span>
+        </div>
+      </div>
+      <div class="hist-accordion-list">
+        ${ordenMeses.map((mKey, idx) => {
+          const obj = porMes[mKey];
+          const sfKey = `rut-${rutinaCarpetaAbierta}-${mKey}`;
+          const abierto = subcarpetasAbiertas[sfKey] !== undefined ? subcarpetasAbiertas[sfKey] : idx === 0;
+          return `
+            <div class="hist-accordion">
+              <button type="button" class="hist-accordion-trigger" data-toggle-subfolder="${escaparHTML(sfKey)}" aria-expanded="${abierto}">
+                <div class="hist-accordion-left">
+                  <span>${abierto ? '📂' : '📁'}</span>
+                  <div>
+                    <strong>${escaparHTML(obj.label)}</strong>
+                    <span class="muted">${obj.sesiones.length} ${obj.sesiones.length === 1 ? 'sesión' : 'sesiones'}</span>
+                  </div>
+                </div>
+                <span class="hist-accordion-arrow${abierto ? ' is-open' : ''}" aria-hidden="true">▾</span>
+              </button>
+              ${abierto ? `<div class="hist-accordion-body">${obj.sesiones.map(s => renderizarFilaSesion(s, false)).join('')}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  // Modo "Por Fecha": Mes -> Semana -> Días
+  const mesesMap = {};
+  const mesesOrden = [];
+  sesionesCache.forEach(s => {
+    const mKey = obtenerClaveMes(s.fecha_dia);
+    if (!mesesMap[mKey]) {
+      mesesMap[mKey] = { label: obtenerEtiquetaMes(s.fecha_dia), semanas: {}, ordenSemanas: [], total: 0 };
+      mesesOrden.push(mKey);
+    }
+    mesesMap[mKey].total++;
+    const wLabel = obtenerEtiquetaSemanaMes(s.fecha_dia);
+    if (!mesesMap[mKey].semanas[wLabel]) {
+      mesesMap[mKey].semanas[wLabel] = [];
+      mesesMap[mKey].ordenSemanas.push(wLabel);
+    }
+    mesesMap[mKey].semanas[wLabel].push(s);
+  });
+
+  contenedor.innerHTML = `
+    <div class="hist-accordion-list">
+      ${mesesOrden.map((mKey, mIdx) => {
+        const mObj = mesesMap[mKey];
+        const mfKey = `date-m-${mKey}`;
+        const mesAbierto = subcarpetasAbiertas[mfKey] !== undefined ? subcarpetasAbiertas[mfKey] : mIdx === 0;
+
+        return `
+          <div class="hist-accordion">
+            <button type="button" class="hist-accordion-trigger" data-toggle-subfolder="${escaparHTML(mfKey)}" aria-expanded="${mesAbierto}">
+              <div class="hist-accordion-left">
+                <span>${mesAbierto ? '📂' : '📁'}</span>
+                <div>
+                  <strong>${escaparHTML(mObj.label)}</strong>
+                  <span class="muted">${mObj.total} ${mObj.total === 1 ? 'sesión' : 'sesiones'}</span>
+                </div>
+              </div>
+              <span class="hist-accordion-arrow${mesAbierto ? ' is-open' : ''}" aria-hidden="true">▾</span>
+            </button>
+            ${mesAbierto ? `
+              <div class="hist-accordion-body">
+                ${mObj.ordenSemanas.map((wLabel, wIdx) => {
+                  const wSesiones = mObj.semanas[wLabel];
+                  const wfKey = `date-w-${mKey}-${wLabel}`;
+                  const semAbierta = subcarpetasAbiertas[wfKey] !== undefined ? subcarpetasAbiertas[wfKey] : (mIdx === 0 && wIdx === 0);
+                  return `
+                    <div class="hist-subweek">
+                      <button type="button" class="hist-subweek-trigger" data-toggle-subfolder="${escaparHTML(wfKey)}" aria-expanded="${semAbierta}">
+                        <span>${escaparHTML(wLabel)} <em class="muted">(${wSesiones.length})</em></span>
+                        <span class="hist-accordion-arrow${semAbierta ? ' is-open' : ''}" aria-hidden="true">▾</span>
+                      </button>
+                      ${semAbierta ? `<div class="hist-subweek-body">${wSesiones.map(s => renderizarFilaSesion(s, true)).join('')}</div>` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+async function obtenerFilasCSVUsuario(targetId) {
+  if (csvDetalleCache.targetId === targetId && Array.isArray(csvDetalleCache.filas)) {
+    return csvDetalleCache.filas;
+  }
+  const filas = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
+  const lista = Array.isArray(filas) ? filas : [];
+  csvDetalleCache = { targetId, filas: lista };
+  return lista;
+}
+
+async function abrirDetalleSesionSheet(sesionKey) {
+  const ses = sesionesCache.find(s => String(s.sesion_key) === String(sesionKey));
+  if (!ses) return;
+
+  const fechaTexto = formatearFecha(ses.fecha_dia, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  const durTxt = formatearDuracionSeg(ses.duracion_sec);
+  const soloLectura = AppState.esModoLectura();
+
+  const renderEjercicios = (seriesDetalladas = null) => ses.ejercicios.map(item => {
+    const tieneMejor = item.mejor_peso !== null && item.mejor_peso !== undefined
+      && item.mejor_reps !== null && item.mejor_reps !== undefined;
+    const badgeMejor = tieneMejor
+      ? `${escaparHTML(item.mejor_peso)}×${escaparHTML(item.mejor_reps)}`
+      : `Máx ${escaparHTML(item.peso_max)}kg`;
+
+    const setsDeDia = seriesDetalladas
+      ? seriesDetalladas.filter(f => String(f.fecha).slice(0, 10) === ses.fecha_dia && f.ejercicio === item.ejercicio)
+      : [];
+
+    return `
+      <div class="hist-detail-ex">
+        <div class="hist-detail-ex-head">
+          <div>
+            <strong>${escaparHTML(item.ejercicio)}</strong>
+            <span class="badge historial-badge-grupo">${escaparHTML(item.grupo_muscular)}</span>
+          </div>
+          <span class="badge badge-success">${badgeMejor}</span>
+        </div>
+        ${setsDeDia.length ? `
+          <div class="hist-detail-sets">
+            ${setsDeDia.map(st => `
+              <span class="hist-detail-set-pill">
+                <strong>${escaparHTML(st.peso)}kg</strong> × ${escaparHTML(st.repeticiones)}
+                <em class="muted">R${escaparHTML(st.rir ?? 0)}</em>
+              </span>
+            `).join('')}
+          </div>
+        ` : `<p class="muted" style="margin-top: 6px; font-size: 0.78rem;">${escaparHTML(item.total_series)} series • Vol: ${Math.round(Number(item.volumen_total) || 0)} kg</p>`}
+      </div>
+    `;
+  }).join('');
+
+  const html = `
+    <div class="hist-detail-head">
+      <span class="badge">${escaparHTML(fechaTexto)}</span>
+      <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 4px;">${escaparHTML(ses.rutina_nombre)}</h3>
+      <p class="muted">${durTxt ? `${escaparHTML(durTxt)} • ` : ''}${ses.totalSeries} series • <strong>${Math.round(ses.totalVolumen).toLocaleString('es-PE')} kg</strong></p>
+    </div>
+    <div id="hist-detail-ex-list" class="hist-detail-list">
+      ${renderEjercicios(null)}
+    </div>
+    <div class="hist-detail-footer">
+      <button type="button" class="btn btn-outline" id="hist-sheet-cerrar">Cerrar</button>
+      ${!soloLectura ? `<button type="button" class="btn" id="hist-sheet-ir-entreno">Ir a Entreno</button>` : ''}
+    </div>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#hist-sheet-cerrar')?.addEventListener('click', closeSheet);
+    content.querySelector('#hist-sheet-ir-entreno')?.addEventListener('click', () => {
+      closeSheet();
+      document.querySelector('.nav-item[data-sec="entrenar"]')?.click();
+    });
+  });
+
+  try {
+    const filasCsv = await obtenerFilasCSVUsuario(AppState.obtenerTargetId());
+    const cont = document.getElementById('hist-detail-ex-list');
+    if (cont && filasCsv.length) {
+      cont.innerHTML = renderEjercicios(filasCsv);
+    }
+  } catch (_) {}
+}
+
 export async function cargarHistorialResumen(rango = rangoActual) {
   rangoActual = rango;
+  csvDetalleCache = { targetId: null, filas: null };
   const targetId = AppState.obtenerTargetId();
   const contenedor = document.getElementById('contenedor-historial-fechas');
   if (!contenedor) return;
@@ -75,58 +406,14 @@ export async function cargarHistorialResumen(rango = rangoActual) {
       sesionesMapa[key].totalVolumen += volumen;
     });
 
+    sesionesCache = sesionesOrden;
     document.getElementById('stat-dias').textContent = diasSet.size;
     document.getElementById('stat-series').textContent = sumaSeries;
     document.getElementById('stat-volumen').textContent = Math.round(sumaVolumen).toLocaleString('es-PE');
 
-    if (!sesionesOrden.length) {
-      contenedor.innerHTML = `
-        <div class="card historial-vacio">
-          <p class="muted">Aún no tienes entrenamientos registrados en ${rango === 'semana' ? 'esta semana' : 'este mes'}.</p>
-        </div>
-      `;
-      return;
-    }
-
-    contenedor.innerHTML = sesionesOrden.map(ses => {
-      const fechaTexto = formatearFecha(ses.fecha_dia, { day: 'numeric', month: 'short', year: 'numeric' });
-      const duracionTxt = formatearDuracionSeg(ses.duracion_sec);
-
-      const ejerciciosHTML = ses.ejercicios.map(item => {
-        const tieneMejor = item.mejor_peso !== null && item.mejor_peso !== undefined
-          && item.mejor_reps !== null && item.mejor_reps !== undefined;
-        const detalleMejor = tieneMejor
-          ? `Mejor: ${escaparHTML(item.mejor_peso)}kg × ${escaparHTML(item.mejor_reps)}`
-          : `Máx: ${escaparHTML(item.peso_max)} kg`;
-
-        return `
-          <div class="session-ex-row">
-            <div class="session-ex-left">
-              <span class="session-ex-name">${escaparHTML(item.total_series)}× ${escaparHTML(item.ejercicio)}</span>
-              <span class="badge historial-badge-grupo">${escaparHTML(item.grupo_muscular)}</span>
-            </div>
-            <span class="muted session-ex-best">${detalleMejor}</span>
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="session-card">
-          <div class="session-header">
-            <div>
-              <h4 class="session-title">${escaparHTML(ses.rutina_nombre)}</h4>
-              <p class="muted session-sub">${escaparHTML(fechaTexto)}${duracionTxt ? ` • ${escaparHTML(duracionTxt)}` : ''}</p>
-            </div>
-            <div class="session-stats">
-              <strong class="session-vol">${Math.round(ses.totalVolumen).toLocaleString('es-PE')} kg</strong>
-              <span class="muted session-series">${ses.totalSeries} ${ses.totalSeries === 1 ? 'serie' : 'series'}</span>
-            </div>
-          </div>
-          <div class="session-ex-list">${ejerciciosHTML}</div>
-        </div>
-      `;
-    }).join('');
+    renderizarCarpetasHistorial();
   } catch (err) {
+    sesionesCache = [];
     contenedor.innerHTML = `
       <div class="card historial-vacio">
         <p class="muted historial-error">No se pudo cargar el historial.</p>
@@ -138,7 +425,8 @@ export async function cargarHistorialResumen(rango = rangoActual) {
 function renderizarFallbackSVG(wrap, puntos, valores) {
   const w = 320;
   const h = 190;
-  const pad = 28;
+  const padX = 28;
+  const padY = 26;
   let minV = Math.min(...valores);
   let maxV = Math.max(...valores);
   if (minV === maxV) {
@@ -147,19 +435,25 @@ function renderizarFallbackSVG(wrap, puntos, valores) {
   }
 
   const coords = puntos.map((p, i) => {
-    const x = puntos.length === 1 ? w / 2 : pad + (i / (puntos.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((valores[i] - minV) / (maxV - minV)) * (h - pad * 2);
+    const x = puntos.length === 1 ? w / 2 : padX + (i / (puntos.length - 1)) * (w - padX * 2);
+    const y = h - padY - ((valores[i] - minV) / (maxV - minV)) * (h - padY * 2);
     return { x, y, label: p.label, val: valores[i] };
   });
 
   const poly = coords.map(c => `${c.x},${c.y}`).join(' ');
+  const area = coords.length > 1
+    ? `${coords[0].x},${h - padY} ${poly} ${coords[coords.length - 1].x},${h - padY}`
+    : '';
+
   wrap.innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" class="chart-svg-fallback">
-      <polyline fill="none" stroke="var(--accent)" stroke-width="3" points="${poly}" />
+    <svg viewBox="0 0 ${w} ${h}" class="chart-svg-fallback" role="img" aria-label="Gráfica de progreso">
+      <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="var(--border)" stroke-width="1" />
+      ${area ? `<polygon fill="var(--accent-soft)" points="${area}" />` : ''}
+      <polyline fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
       ${coords.map(c => `
-        <circle cx="${c.x}" cy="${c.y}" r="4.5" fill="var(--success)" />
-        <text x="${c.x}" y="${c.y - 8}" fill="var(--text)" font-size="9" text-anchor="middle">${escaparHTML(c.val)}</text>
-        <text x="${c.x}" y="${h - 6}" fill="var(--text-muted)" font-size="9" text-anchor="middle">${escaparHTML(c.label)}</text>
+        <circle cx="${c.x}" cy="${c.y}" r="4.5" fill="var(--success)" stroke="var(--surface)" stroke-width="1.5" />
+        <text x="${c.x}" y="${c.y - 9}" fill="var(--text)" font-size="10" font-weight="700" text-anchor="middle">${escaparHTML(c.val)}</text>
+        <text x="${c.x}" y="${h - 7}" fill="var(--text-muted)" font-size="10" text-anchor="middle">${escaparHTML(c.label)}</text>
       `).join('')}
     </svg>
   `;
@@ -168,9 +462,11 @@ function renderizarFallbackSVG(wrap, puntos, valores) {
 async function renderizarGraficoProgreso() {
   const select = document.getElementById('filtro-ejercicio-grafico');
   const canvas = document.getElementById('grafico-pesos');
+  const svgWrap = document.getElementById('svg-chart-fallback');
   const estadoVacio = document.getElementById('grafico-estado-vacio');
   const tituloEl = document.getElementById('titulo-grafico-progreso');
   const badgePrEl = document.getElementById('badge-pr-grafico');
+  const countEl = document.getElementById('chart-sessions-count');
 
   if (!select || !canvas) return;
 
@@ -182,17 +478,23 @@ async function renderizarGraficoProgreso() {
     tituloEl.textContent = `${nombreEj} — ${meta.label}`;
   }
 
-  if (!ejercicioId) {
+  const mostrarVacio = (mensaje) => {
     if (instanciaGrafico) {
       instanciaGrafico.destroy();
       instanciaGrafico = null;
     }
+    if (countEl) countEl.textContent = '0 sesiones';
     if (badgePrEl) badgePrEl.textContent = 'Sin datos';
     canvas.classList.add('hidden');
+    svgWrap?.classList.add('hidden');
     if (estadoVacio) {
       estadoVacio.classList.remove('hidden');
-      estadoVacio.innerHTML = '<p class="muted">Aún no hay series registradas para este ejercicio.</p>';
+      estadoVacio.innerHTML = `<p class="muted">${escaparHTML(mensaje)}</p>`;
     }
+  };
+
+  if (!ejercicioId) {
+    mostrarVacio('Aún no hay series registradas para este ejercicio.');
     return;
   }
 
@@ -202,16 +504,7 @@ async function renderizarGraficoProgreso() {
     const datos = Array.isArray(respuesta) ? respuesta : [];
 
     if (!datos.length) {
-      if (instanciaGrafico) {
-        instanciaGrafico.destroy();
-        instanciaGrafico = null;
-      }
-      if (badgePrEl) badgePrEl.textContent = 'Sin datos';
-      canvas.classList.add('hidden');
-      if (estadoVacio) {
-        estadoVacio.classList.remove('hidden');
-        estadoVacio.innerHTML = '<p class="muted">Aún no hay series registradas para este ejercicio.</p>';
-      }
+      mostrarVacio('Aún no hay series registradas para este ejercicio.');
       return;
     }
 
@@ -228,59 +521,68 @@ async function renderizarGraficoProgreso() {
     const valores = puntos.map(p => p.valor);
     const mejor = Math.max(...valores);
 
-    if (badgePrEl) {
-      badgePrEl.textContent = `${meta.prPrefix}: ${mejor} kg`;
-    }
+    if (countEl) countEl.textContent = `${puntos.length} ${puntos.length === 1 ? 'sesión' : 'sesiones'}`;
+    if (badgePrEl) badgePrEl.textContent = `${meta.prPrefix}: ${mejor} kg`;
+    if (estadoVacio) estadoVacio.classList.add('hidden');
 
     if (typeof window.Chart !== 'undefined') {
-      if (estadoVacio) estadoVacio.classList.add('hidden');
-      canvas.classList.remove('hidden');
+      try {
+        svgWrap?.classList.add('hidden');
+        canvas.classList.remove('hidden');
 
-      const esClaro = document.documentElement.getAttribute('data-theme') === 'light';
-      const colorTexto = esClaro ? '#475569' : '#94a3b8';
-      const colorGrilla = esClaro ? 'rgba(15, 23, 42, 0.08)' : 'rgba(39, 44, 56, 0.65)';
-      const colorLinea = esClaro ? '#256bd0' : '#2f80ed';
-      const colorRelleno = esClaro ? 'rgba(37, 107, 208, 0.14)' : 'rgba(47, 128, 237, 0.18)';
-      const colorPunto = esClaro ? '#16a34a' : '#22c55e';
+        const esClaro = document.documentElement.getAttribute('data-theme') === 'light';
+        const colorTexto = esClaro ? '#475569' : '#94a3b8';
+        const colorGrilla = esClaro ? 'rgba(15, 23, 42, 0.08)' : 'rgba(39, 44, 56, 0.65)';
+        const colorLinea = esClaro ? '#256bd0' : '#2f80ed';
+        const colorRelleno = esClaro ? 'rgba(37, 107, 208, 0.14)' : 'rgba(47, 128, 237, 0.18)';
+        const colorPunto = esClaro ? '#16a34a' : '#22c55e';
 
-      if (instanciaGrafico) {
-        instanciaGrafico.destroy();
-      }
-
-      instanciaGrafico = new window.Chart(canvas, {
-        type: 'line',
-        data: {
-          labels: puntos.map(p => p.label),
-          datasets: [{
-            label: meta.label,
-            data: valores,
-            borderColor: colorLinea,
-            backgroundColor: colorRelleno,
-            borderWidth: 2.5,
-            pointBackgroundColor: colorPunto,
-            pointRadius: 4,
-            tension: 0.3,
-            fill: true
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: colorTexto, font: { size: 10 } }, grid: { color: colorGrilla } },
-            y: { ticks: { color: colorTexto, font: { size: 10 } }, grid: { color: colorGrilla }, beginAtZero: false }
-          }
+        if (instanciaGrafico) {
+          instanciaGrafico.destroy();
         }
-      });
-    } else if (estadoVacio) {
+
+        instanciaGrafico = new window.Chart(canvas, {
+          type: 'line',
+          data: {
+            labels: puntos.map(p => p.label),
+            datasets: [{
+              label: meta.label,
+              data: valores,
+              borderColor: colorLinea,
+              backgroundColor: colorRelleno,
+              borderWidth: 2.5,
+              pointBackgroundColor: colorPunto,
+              pointRadius: 4,
+              tension: 0.3,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: colorTexto, font: { size: 11 } }, grid: { color: colorGrilla } },
+              y: { ticks: { color: colorTexto, font: { size: 11 } }, grid: { color: colorGrilla }, beginAtZero: false }
+            }
+          }
+        });
+        return;
+      } catch (_) {
+        // Si Chart.js falla al inicializar, cae al respaldo SVG
+      }
+    }
+
+    if (svgWrap) {
       canvas.classList.add('hidden');
-      estadoVacio.classList.remove('hidden');
-      renderizarFallbackSVG(estadoVacio, puntos, valores);
+      svgWrap.classList.remove('hidden');
+      renderizarFallbackSVG(svgWrap, puntos, valores);
     }
   } catch (err) {
     if (badgePrEl) badgePrEl.textContent = 'Error';
+    if (countEl) countEl.textContent = '0 sesiones';
     canvas.classList.add('hidden');
+    svgWrap?.classList.add('hidden');
     if (estadoVacio) {
       estadoVacio.classList.remove('hidden');
       estadoVacio.innerHTML = '<p class="muted historial-error">No se pudo cargar el gráfico.</p>';
@@ -368,6 +670,43 @@ export function initProgreso() {
     btn.addEventListener('click', () => {
       cambiarSubtabHistorial(btn.dataset.subtabHist);
     });
+  });
+
+  document.querySelectorAll('[data-hist-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      modoCarpetas = btn.dataset.histMode === 'date' ? 'date' : 'routine';
+      rutinaCarpetaAbierta = null;
+      renderizarCarpetasHistorial();
+    });
+  });
+
+  document.getElementById('contenedor-historial-fechas')?.addEventListener('click', (e) => {
+    const btnFolder = e.target.closest('[data-open-rutina-folder]');
+    if (btnFolder) {
+      rutinaCarpetaAbierta = btnFolder.dataset.openRutinaFolder || null;
+      renderizarCarpetasHistorial();
+      return;
+    }
+
+    if (e.target.closest('[data-hist-back]')) {
+      rutinaCarpetaAbierta = null;
+      renderizarCarpetasHistorial();
+      return;
+    }
+
+    const btnSub = e.target.closest('[data-toggle-subfolder]');
+    if (btnSub) {
+      const key = btnSub.dataset.toggleSubfolder;
+      const actual = btnSub.getAttribute('aria-expanded') === 'true';
+      subcarpetasAbiertas[key] = !actual;
+      renderizarCarpetasHistorial();
+      return;
+    }
+
+    const btnSes = e.target.closest('[data-hist-sesion]');
+    if (btnSes) {
+      abrirDetalleSesionSheet(btnSes.dataset.histSesion);
+    }
   });
 
   document.querySelectorAll('[data-metrica-grafico]').forEach(btn => {

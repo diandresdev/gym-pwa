@@ -11,6 +11,13 @@ import {
   liberarPantallaEncendida,
   obtenerPreferenciasTimer
 } from './timer.js';
+import { obtenerEjerciciosCache } from './ejercicios.js';
+import {
+  renderizarEntrenoUI,
+  actualizarMetricasEntrenoUI,
+  abrirSheetAnadirEjercicio
+} from './entreno-ui.js';
+import { mostrarToast } from '../main.js';
 
 const LIMITE_90_MIN_MS = 90 * 60 * 1000;
 let estadoEntrenoVivo = null;
@@ -103,11 +110,29 @@ function guardarRespaldoLocal() {
   }
 }
 
+function asegurarCamposEstadoUI(estado) {
+  if (!estado) return;
+  if (estado.viewMode !== 'focus' && estado.viewMode !== 'list') {
+    estado.viewMode = 'focus';
+  }
+  if (typeof estado.currentExIdx !== 'number') estado.currentExIdx = 0;
+  if (!estado.activeSet || typeof estado.activeSet !== 'object') {
+    estado.activeSet = { exIdx: estado.currentExIdx, setIdx: 0 };
+  }
+  if (!estado.collapsedCompleted || typeof estado.collapsedCompleted !== 'object') {
+    estado.collapsedCompleted = {};
+  }
+  if (estado.openRirPicker === undefined) {
+    estado.openRirPicker = null;
+  }
+}
+
 function actualizarInterfazEstado(enCurso) {
   const tarjetaInicio = document.getElementById('tarjeta-inicio-entreno');
   const cabeceraFija = document.getElementById('cabecera-entreno-fija');
   const barraMinimizada = document.getElementById('barra-entreno-minimizada');
   const contenedorSeries = document.getElementById('contenedor-series-vivo');
+  const awBottomBar = document.getElementById('aw-bottom-bar');
   const secRutinas = document.getElementById('sec-rutinas');
   const btnAbrirDescanso = document.getElementById('btn-abrir-descanso');
   const btnFinalizarCabecera = document.getElementById('btn-finalizar-cabecera');
@@ -124,6 +149,7 @@ function actualizarInterfazEstado(enCurso) {
   if (cabeceraFija) cabeceraFija.classList.toggle('hidden', !expandido);
   if (barraMinimizada) barraMinimizada.classList.toggle('hidden', !minimizado);
   if (contenedorSeries) contenedorSeries.classList.toggle('hidden', minimizado);
+  if (awBottomBar) awBottomBar.classList.toggle('hidden', !expandido || soloLectura);
   if (secRutinas) secRutinas.classList.toggle('hidden', expandido);
 
   if (btnAbrirDescanso) btnAbrirDescanso.classList.toggle('hidden', !expandido || soloLectura);
@@ -150,22 +176,22 @@ function expandirEntreno() {
   actualizarInterfazEstado(true);
 }
 
-function actualizarBarraProgreso() {
-  if (!estadoEntrenoVivo || !estadoEntrenoVivo.ejercicios) return;
-  let total = 0;
-  let hechas = 0;
-  estadoEntrenoVivo.ejercicios.forEach(ej => {
-    ej.series.forEach(s => {
-      total++;
-      if (s.completada) hechas++;
-    });
-  });
+function renderizarSeriesEnVivo() {
+  renderizarEntrenoUI(estadoEntrenoVivo, AppState.esModoLectura(), sesionMinimizada);
+}
 
-  const porcentaje = total > 0 ? Math.round((hechas / total) * 100) : 0;
-  const barra = document.getElementById('barra-progreso-series');
-  const texto = document.getElementById('texto-progreso-series');
-  if (barra) barra.style.width = `${porcentaje}%`;
-  if (texto) texto.textContent = `${hechas} de ${total} series (${porcentaje}%)`;
+function enfocarSiguienteSeriePendiente(ejIdx, desdeSetIdx) {
+  const ej = estadoEntrenoVivo?.ejercicios?.[ejIdx];
+  if (!ej) return;
+  const siguiente = ej.series.findIndex((s, i) => i > desdeSetIdx && !s.completada);
+  if (siguiente >= 0) {
+    estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: siguiente };
+    return;
+  }
+  const primeroPend = ej.series.findIndex(s => !s.completada);
+  if (primeroPend >= 0) {
+    estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: primeroPend };
+  }
 }
 
 export async function verificarEntrenoPendiente() {
@@ -176,23 +202,22 @@ export async function verificarEntrenoPendiente() {
   if (AppState.esModoLectura()) {
     sesionMinimizada = false;
     detenerRelojEntreno();
-    btnIniciar.textContent = 'Ver Rutina del Día';
-    btnGuardar.classList.add('hidden');
+    if (btnIniciar) btnIniciar.textContent = 'Ver Rutina del Día';
+    if (btnGuardar) btnGuardar.classList.add('hidden');
     actualizarInterfazEstado(false);
-    contenedor.innerHTML = '';
+    if (contenedor) contenedor.innerHTML = '';
     return;
   }
 
-  btnIniciar.textContent = '⚡ Empezar Entrenamiento';
+  if (btnIniciar) btnIniciar.textContent = '⚡ Empezar Entrenamiento';
   const respaldo = Storage.obtenerEntrenoTemporal(AppState.usuario.id);
 
   if (respaldo && respaldo.ejercicios && respaldo.ejercicios.length) {
-    if (!respaldo.inicioMs) {
-      respaldo.inicioMs = Date.now();
-    }
+    if (!respaldo.inicioMs) respaldo.inicioMs = Date.now();
     if (!respaldo.sesionId) {
       respaldo.sesionId = `ses_${respaldo.inicioMs}_${Math.random().toString(36).slice(2, 8)}`;
     }
+    asegurarCamposEstadoUI(respaldo);
     estadoEntrenoVivo = respaldo;
     sesionMinimizada = false;
     const tituloFijo = document.getElementById('titulo-rutina-activa');
@@ -261,6 +286,11 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
       sesionId: `ses_${ahoraMs}_${Math.random().toString(36).slice(2, 8)}`,
       rutinaNombre: datos.rutina.nombre,
       inicioMs: ahoraMs,
+      viewMode: 'focus',
+      currentExIdx: 0,
+      activeSet: { exIdx: 0, setIdx: 0 },
+      openRirPicker: null,
+      collapsedCompleted: {},
       ejercicios: datos.ejercicios.map(ej => {
         const totalSeries = Number(ej.series_objetivo) || 3;
         const seriesArr = [];
@@ -271,7 +301,8 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
             numero_serie: i,
             peso: '',
             repeticiones: '',
-            rir: ant ? ant.rir : 1,
+            rir: '',
+            rir_anterior: ant ? String(ant.rir) : '1',
             peso_anterior: ant ? String(ant.peso) : '',
             reps_anterior: ant ? String(ant.repeticiones) : '',
             completada: false,
@@ -283,7 +314,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
           ejercicio_id: ej.ejercicio_id,
           nombre: ej.nombre,
           grupo_muscular: ej.grupo_muscular,
-          descanso_segundos: Number(ej.descanso_segundos) || 120,
+          descanso_segundos: Number(ej.descanso_segundos) || 90,
           series: seriesArr
         };
       })
@@ -300,203 +331,36 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
   }
 }
 
-function renderizarSeriesEnVivo() {
-  const contenedor = document.getElementById('contenedor-series-vivo');
-  const btnGuardar = document.getElementById('btn-guardar-sesion');
-  const soloLectura = AppState.esModoLectura();
+function agregarEjercicioEnSesion(ej) {
+  if (!estadoEntrenoVivo || AppState.esModoLectura()) return;
 
-  if (!estadoEntrenoVivo || !estadoEntrenoVivo.ejercicios.length) {
-    contenedor.innerHTML = '';
-    btnGuardar.classList.add('hidden');
-    return;
-  }
+  const seriesArr = [1, 2, 3].map(i => ({
+    numero_serie: i,
+    peso: '',
+    repeticiones: '',
+    rir: '',
+    rir_anterior: '1',
+    peso_anterior: '',
+    reps_anterior: '',
+    completada: false,
+    texto_anterior: 'Sin marca previa'
+  }));
 
-  actualizarBarraProgreso();
-
-  contenedor.innerHTML = estadoEntrenoVivo.ejercicios.map((ej, ejIdx) => `
-    <div class="card">
-      <div class="entreno-ej-header">
-        <h3>${escaparHTML(ej.nombre)}</h3>
-        <span class="badge">${escaparHTML(ej.grupo_muscular)}</span>
-      </div>
-
-      <div class="serie-row serie-table-head muted">
-        <span>Serie</span>
-        <span>KG</span>
-        <span>Reps</span>
-        <span>✓</span>
-      </div>
-
-      ${ej.series.map((s, sIdx) => {
-        const tieneMarcaPrevia = String(s.peso_anterior ?? '') !== '' && String(s.reps_anterior ?? '') !== '';
-        return `
-          <div class="serie-item ${s.completada ? 'serie-completada' : ''}">
-            <div class="serie-row">
-              <strong>#${escaparHTML(s.numero_serie)}</strong>
-              <input type="number" step="0.5" enterkeyhint="next" placeholder="${escaparHTML(s.peso_anterior || 'kg')}" value="${escaparHTML(s.peso)}" 
-                data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="peso" ${soloLectura ? 'disabled' : ''} />
-              <input type="number" enterkeyhint="done" placeholder="${escaparHTML(s.reps_anterior || 'reps')}" value="${escaparHTML(s.repeticiones)}" 
-                data-ej="${ejIdx}" data-serie="${sIdx}" data-campo="repeticiones" ${soloLectura ? 'disabled' : ''} />
-              <button type="button" class="btn ${s.completada ? 'btn-check-done' : 'btn-outline'}" 
-                data-check-ej="${ejIdx}" data-check-serie="${sIdx}" ${soloLectura ? 'disabled' : ''}>
-                ✓
-              </button>
-            </div>
-            ${tieneMarcaPrevia && !soloLectura ? `
-              <button type="button" class="serie-anterior-btn" data-copiar-ej="${ejIdx}" data-copiar-serie="${sIdx}" title="Tocar para copiar valores anteriores">
-                Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
-              </button>
-            ` : `
-              <p class="muted serie-anterior">
-                Anterior: <strong>${escaparHTML(s.texto_anterior)}</strong>
-              </p>
-            `}
-          </div>
-        `;
-      }).join('')}
-
-      ${!soloLectura ? `
-        <button type="button" class="btn btn-outline btn-add-serie" data-add-serie="${ejIdx}">
-          + Añadir serie
-        </button>
-      ` : ''}
-    </div>
-  `).join('');
-
-  btnGuardar.classList.toggle('hidden', soloLectura || sesionMinimizada);
-
-  contenedor.querySelectorAll('input[data-campo]').forEach(input => {
-    input.addEventListener('input', () => {
-      const { ej, serie, campo } = input.dataset;
-      const serieObj = estadoEntrenoVivo.ejercicios[ej].series[serie];
-      serieObj[campo] = input.value;
-      input.classList.remove('input-error');
-
-      // Si borra un valor requerido de una serie marcada, se desmarca para no guardar vacíos
-      if (serieObj.completada && !esSerieValida(serieObj)) {
-        serieObj.completada = false;
-        const serieItem = input.closest('.serie-item');
-        const btnCheck = serieItem?.querySelector('button[data-check-ej]');
-        if (serieItem) serieItem.classList.remove('serie-completada');
-        if (btnCheck) {
-          btnCheck.classList.remove('btn-check-done');
-          btnCheck.classList.add('btn-outline');
-        }
-        actualizarBarraProgreso();
-      }
-
-      guardarRespaldoLocal();
-    });
-
-    // Al pulsar Enter/Siguiente en el teclado móvil, avanza de KG a REPS y luego al check
-    input.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-
-      const fila = input.closest('.serie-row');
-      if (!fila) return;
-
-      if (input.dataset.campo === 'peso') {
-        fila.querySelector('input[data-campo="repeticiones"]')?.focus();
-      } else {
-        input.blur();
-        fila.querySelector('button[data-check-ej]')?.focus();
-      }
-    });
+  estadoEntrenoVivo.ejercicios.push({
+    ejercicio_id: ej.id,
+    nombre: ej.nombre,
+    grupo_muscular: ej.grupo_muscular || 'General',
+    descanso_segundos: obtenerPreferenciasTimer().descansoDefaultSec,
+    series: seriesArr
   });
 
-  contenedor.querySelectorAll('button[data-copiar-ej]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const ejIdx = Number(btn.dataset.copiarEj);
-      const sIdx = Number(btn.dataset.copiarSerie);
-      const serieObj = estadoEntrenoVivo.ejercicios[ejIdx]?.series[sIdx];
-      if (!serieObj) return;
-
-      serieObj.peso = serieObj.peso_anterior ?? '';
-      serieObj.repeticiones = serieObj.reps_anterior ?? '';
-
-      const serieItem = btn.closest('.serie-item');
-      const inputPeso = serieItem?.querySelector('input[data-campo="peso"]');
-      const inputReps = serieItem?.querySelector('input[data-campo="repeticiones"]');
-      if (inputPeso) {
-        inputPeso.value = serieObj.peso;
-        inputPeso.classList.remove('input-error');
-      }
-      if (inputReps) {
-        inputReps.value = serieObj.repeticiones;
-        inputReps.classList.remove('input-error');
-      }
-
-      guardarRespaldoLocal();
-    });
-  });
-
-  contenedor.querySelectorAll('button[data-add-serie]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const ejIdx = Number(btn.dataset.addSerie);
-      const ejercicio = estadoEntrenoVivo.ejercicios[ejIdx];
-      if (!ejercicio) return;
-
-      const ultima = ejercicio.series[ejercicio.series.length - 1] || null;
-      const pesoAnt = ultima ? (String(ultima.peso || ultima.peso_anterior || '')) : '';
-      const repsAnt = ultima ? (String(ultima.repeticiones || ultima.reps_anterior || '')) : '';
-      const tieneRef = pesoAnt !== '' && repsAnt !== '';
-
-      ejercicio.series.push({
-        numero_serie: ejercicio.series.length + 1,
-        peso: '',
-        repeticiones: '',
-        rir: ultima ? ultima.rir : 1,
-        peso_anterior: pesoAnt,
-        reps_anterior: repsAnt,
-        completada: false,
-        texto_anterior: tieneRef ? `${pesoAnt}kg × ${repsAnt}` : 'Sin marca previa'
-      });
-
-      guardarRespaldoLocal();
-      renderizarSeriesEnVivo();
-    });
-  });
-
-  contenedor.querySelectorAll('button[data-check-ej]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const ejIdx = Number(btn.dataset.checkEj);
-      const sIdx = Number(btn.dataset.checkSerie);
-      const serieObj = estadoEntrenoVivo.ejercicios[ejIdx].series[sIdx];
-      const serieItem = btn.closest('.serie-item');
-
-      if (!serieObj.completada) {
-        const pesoOk = esNumeroNoNegativo(serieObj.peso);
-        const repsOk = esRepeticionValida(serieObj.repeticiones);
-
-        if (!pesoOk || !repsOk) {
-          const inputPeso = serieItem?.querySelector('input[data-campo="peso"]');
-          const inputReps = serieItem?.querySelector('input[data-campo="repeticiones"]');
-          if (inputPeso) inputPeso.classList.toggle('input-error', !pesoOk);
-          if (inputReps) inputReps.classList.toggle('input-error', !repsOk);
-          (!pesoOk ? inputPeso : inputReps)?.focus();
-          return;
-        }
-      }
-
-      serieObj.completada = !serieObj.completada;
-      guardarRespaldoLocal();
-
-      // Actualizar solo la fila y la barra evita re-renderizar todo y conserva la animación
-      if (serieItem) serieItem.classList.toggle('serie-completada', serieObj.completada);
-      btn.classList.toggle('btn-check-done', serieObj.completada);
-      btn.classList.toggle('btn-outline', !serieObj.completada);
-      actualizarBarraProgreso();
-
-      if (serieObj.completada) {
-        if ('vibrate' in navigator) {
-          navigator.vibrate(40);
-        }
-        const { descansoDefaultSec } = obtenerPreferenciasTimer();
-        iniciarCronometro(descansoDefaultSec);
-      }
-    });
-  });
+  const nuevoIdx = estadoEntrenoVivo.ejercicios.length - 1;
+  estadoEntrenoVivo.currentExIdx = nuevoIdx;
+  estadoEntrenoVivo.activeSet = { exIdx: nuevoIdx, setIdx: 0 };
+  estadoEntrenoVivo.openRirPicker = null;
+  guardarRespaldoLocal();
+  renderizarSeriesEnVivo();
+  mostrarToast(`+ ${ej.nombre}`, 'success');
 }
 
 async function finalizarYGuardarEntreno() {
@@ -506,12 +370,15 @@ async function finalizarYGuardarEntreno() {
   estadoEntrenoVivo.ejercicios.forEach(ej => {
     ej.series.forEach(s => {
       if (s.completada && esSerieValida(s)) {
+        const rirFinal = s.rir !== '' && s.rir !== undefined && s.rir !== null
+          ? Number(s.rir)
+          : (Number(s.rir_anterior) || 0);
         seriesParaEnviar.push({
           ejercicio_id: ej.ejercicio_id,
           numero_serie: s.numero_serie,
           peso: Number(s.peso),
           repeticiones: Number(s.repeticiones),
-          rir: Number(s.rir) || 0
+          rir: Math.max(0, Math.min(10, rirFinal))
         });
       }
     });
@@ -558,7 +425,319 @@ async function finalizarYGuardarEntreno() {
   }
 }
 
+function manejarEventosContenedorVivo() {
+  const contenedor = document.getElementById('contenedor-series-vivo');
+  if (!contenedor) return;
+
+  contenedor.addEventListener('input', (e) => {
+    const input = e.target.closest('input[data-campo]');
+    if (!input || !estadoEntrenoVivo) return;
+
+    const { ej, serie, campo } = input.dataset;
+    const serieObj = estadoEntrenoVivo.ejercicios[ej]?.series[serie];
+    if (!serieObj) return;
+
+    serieObj[campo] = input.value;
+    input.classList.remove('input-error');
+    estadoEntrenoVivo.activeSet = { exIdx: Number(ej), setIdx: Number(serie) };
+
+    if (serieObj.completada && !esSerieValida(serieObj)) {
+      serieObj.completada = false;
+      const serieItem = input.closest('.serie-item');
+      const btnCheck = serieItem?.querySelector('button[data-check-ej]');
+      if (serieItem) serieItem.classList.remove('serie-completada');
+      if (btnCheck) {
+        btnCheck.classList.remove('btn-check-done');
+        btnCheck.classList.add('btn-outline');
+      }
+      actualizarMetricasEntrenoUI(estadoEntrenoVivo);
+    }
+
+    guardarRespaldoLocal();
+  });
+
+  contenedor.addEventListener('keydown', (e) => {
+    const input = e.target.closest('input[data-campo]');
+    if (!input || e.key !== 'Enter') return;
+    e.preventDefault();
+
+    const fila = input.closest('.serie-row');
+    if (!fila) return;
+
+    if (input.dataset.campo === 'peso') {
+      fila.querySelector('input[data-campo="repeticiones"]')?.focus();
+    } else {
+      input.blur();
+      fila.querySelector('button[data-check-ej]')?.focus();
+    }
+  });
+
+  contenedor.addEventListener('click', (e) => {
+    if (!estadoEntrenoVivo) return;
+    const soloLectura = AppState.esModoLectura();
+
+    const btnCollapse = e.target.closest('[data-aw-toggle-collapse]');
+    if (btnCollapse) {
+      const idx = Number(btnCollapse.dataset.awToggleCollapse);
+      estadoEntrenoVivo.collapsedCompleted[idx] = !estadoEntrenoVivo.collapsedCompleted[idx];
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    if (soloLectura) return;
+
+    const btnFocusSet = e.target.closest('[data-aw-focus-set]');
+    if (btnFocusSet) {
+      const [ejIdx, sIdx] = btnFocusSet.dataset.awFocusSet.split('-').map(Number);
+      estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: sIdx };
+      estadoEntrenoVivo.openRirPicker = null;
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnToggleRir = e.target.closest('[data-toggle-rir]');
+    if (btnToggleRir) {
+      const key = btnToggleRir.dataset.toggleRir;
+      estadoEntrenoVivo.openRirPicker = estadoEntrenoVivo.openRirPicker === key ? null : key;
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnPickRir = e.target.closest('[data-pick-rir]');
+    if (btnPickRir) {
+      const [ejIdx, sIdx] = btnPickRir.dataset.pickRir.split('-').map(Number);
+      const serieObj = estadoEntrenoVivo.ejercicios[ejIdx]?.series[sIdx];
+      if (!serieObj) return;
+      serieObj.rir = String(btnPickRir.dataset.rirVal);
+      estadoEntrenoVivo.openRirPicker = null;
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnTune = e.target.closest('[data-tune-campo]');
+    if (btnTune) {
+      const ejIdx = Number(btnTune.dataset.tuneEj);
+      const sIdx = Number(btnTune.dataset.tuneSerie);
+      const campo = btnTune.dataset.tuneCampo;
+      const delta = Number(btnTune.dataset.tuneDelta);
+      const serieObj = estadoEntrenoVivo.ejercicios[ejIdx]?.series[sIdx];
+      if (!serieObj) return;
+
+      if (campo === 'peso') {
+        const base = serieObj.peso !== '' ? Number(serieObj.peso) : (Number(serieObj.peso_anterior) || 0);
+        serieObj.peso = String(Math.max(0, Math.round((base + delta) * 10) / 10));
+      } else {
+        const base = serieObj.repeticiones !== '' ? Number(serieObj.repeticiones) : (Number(serieObj.reps_anterior) || 0);
+        serieObj.repeticiones = String(Math.max(1, Math.round(base + delta)));
+      }
+      estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: sIdx };
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnCopyPrevSet = e.target.closest('[data-copiar-prev-set]');
+    if (btnCopyPrevSet) {
+      const [ejIdx, sIdx] = btnCopyPrevSet.dataset.copiarPrevSet.split('-').map(Number);
+      const ej = estadoEntrenoVivo.ejercicios[ejIdx];
+      const prev = ej?.series[sIdx - 1];
+      const cur = ej?.series[sIdx];
+      if (!prev || !cur) return;
+
+      cur.peso = prev.peso !== '' ? prev.peso : (prev.peso_anterior || '');
+      cur.repeticiones = prev.repeticiones !== '' ? prev.repeticiones : (prev.reps_anterior || '');
+      if (prev.rir !== '') cur.rir = prev.rir;
+      estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: sIdx };
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnCopiar = e.target.closest('button[data-copiar-ej]');
+    if (btnCopiar) {
+      const ejIdx = Number(btnCopiar.dataset.copiarEj);
+      const sIdx = Number(btnCopiar.dataset.copiarSerie);
+      const serieObj = estadoEntrenoVivo.ejercicios[ejIdx]?.series[sIdx];
+      if (!serieObj) return;
+
+      serieObj.peso = serieObj.peso_anterior ?? '';
+      serieObj.repeticiones = serieObj.reps_anterior ?? '';
+      estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: sIdx };
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnAddSerie = e.target.closest('button[data-add-serie]');
+    if (btnAddSerie) {
+      const ejIdx = Number(btnAddSerie.dataset.addSerie);
+      const ejercicio = estadoEntrenoVivo.ejercicios[ejIdx];
+      if (!ejercicio) return;
+
+      const ultima = ejercicio.series[ejercicio.series.length - 1] || null;
+      const pesoAnt = ultima ? String(ultima.peso || ultima.peso_anterior || '') : '';
+      const repsAnt = ultima ? String(ultima.repeticiones || ultima.reps_anterior || '') : '';
+      const tieneRef = pesoAnt !== '' && repsAnt !== '';
+
+      ejercicio.series.push({
+        numero_serie: ejercicio.series.length + 1,
+        peso: '',
+        repeticiones: '',
+        rir: '',
+        rir_anterior: ultima ? (ultima.rir !== '' ? ultima.rir : (ultima.rir_anterior || '1')) : '1',
+        peso_anterior: pesoAnt,
+        reps_anterior: repsAnt,
+        completada: false,
+        texto_anterior: tieneRef ? `${pesoAnt}kg × ${repsAnt}` : 'Sin marca previa'
+      });
+
+      estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: ejercicio.series.length - 1 };
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnDelSerie = e.target.closest('button[data-del-serie]');
+    if (btnDelSerie) {
+      const ejIdx = Number(btnDelSerie.dataset.delSerie);
+      const ejercicio = estadoEntrenoVivo.ejercicios[ejIdx];
+      if (!ejercicio || ejercicio.series.length <= 1) return;
+      ejercicio.series.pop();
+      estadoEntrenoVivo.openRirPicker = null;
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnCheck = e.target.closest('button[data-check-ej]');
+    if (btnCheck) {
+      const ejIdx = Number(btnCheck.dataset.checkEj);
+      const sIdx = Number(btnCheck.dataset.checkSerie);
+      const serieObj = estadoEntrenoVivo.ejercicios[ejIdx]?.series[sIdx];
+      const serieItem = btnCheck.closest('.serie-item');
+      if (!serieObj) return;
+
+      if (!serieObj.completada) {
+        const pesoOk = esNumeroNoNegativo(serieObj.peso);
+        const repsOk = esRepeticionValida(serieObj.repeticiones);
+
+        if (!pesoOk || !repsOk) {
+          const inputPeso = serieItem?.querySelector('input[data-campo="peso"]');
+          const inputReps = serieItem?.querySelector('input[data-campo="repeticiones"]');
+          if (inputPeso) inputPeso.classList.toggle('input-error', !pesoOk);
+          if (inputReps) inputReps.classList.toggle('input-error', !repsOk);
+          (!pesoOk ? inputPeso : inputReps)?.focus();
+          return;
+        }
+        if (serieObj.rir === '' && serieObj.rir_anterior !== '') {
+          serieObj.rir = String(serieObj.rir_anterior);
+        }
+      }
+
+      serieObj.completada = !serieObj.completada;
+      estadoEntrenoVivo.openRirPicker = null;
+      if (serieObj.completada) {
+        enfocarSiguienteSeriePendiente(ejIdx, sIdx);
+      } else {
+        estadoEntrenoVivo.activeSet = { exIdx: ejIdx, setIdx: sIdx };
+      }
+
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+
+      if (serieObj.completada) {
+        const animBtn = contenedor.querySelector(`button[data-check-ej="${ejIdx}"][data-check-serie="${sIdx}"]`);
+        animBtn?.classList.add('btn-check-pop');
+        if ('vibrate' in navigator) {
+          navigator.vibrate(40);
+        }
+        const { descansoDefaultSec } = obtenerPreferenciasTimer();
+        iniciarCronometro(descansoDefaultSec);
+      }
+    }
+  });
+}
+
+function manejarNavegacionSesionActiva() {
+  document.querySelectorAll('[data-aw-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!estadoEntrenoVivo) return;
+      estadoEntrenoVivo.viewMode = btn.dataset.awMode === 'list' ? 'list' : 'focus';
+      estadoEntrenoVivo.openRirPicker = null;
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+    });
+  });
+
+  document.getElementById('aw-exercise-stepper')?.addEventListener('click', (e) => {
+    if (!estadoEntrenoVivo) return;
+    const jump = e.target.closest('[data-aw-jump]');
+    if (jump) {
+      const idx = Number(jump.dataset.awJump);
+      estadoEntrenoVivo.currentExIdx = idx;
+      estadoEntrenoVivo.openRirPicker = null;
+      const pend = estadoEntrenoVivo.ejercicios[idx]?.series.findIndex(s => !s.completada) ?? 0;
+      estadoEntrenoVivo.activeSet = { exIdx: idx, setIdx: Math.max(0, pend) };
+      guardarRespaldoLocal();
+      renderizarSeriesEnVivo();
+      if (estadoEntrenoVivo.viewMode === 'list') {
+        document.getElementById(`aw-ex-card-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-aw-open-add]') && !AppState.esModoLectura()) {
+      abrirSheetAnadirEjercicio({
+        catalogo: obtenerEjerciciosCache(),
+        onSeleccionar: agregarEjercicioEnSesion
+      });
+    }
+  });
+
+  document.getElementById('aw-bottom-bar')?.addEventListener('click', (e) => {
+    if (!estadoEntrenoVivo || AppState.esModoLectura()) return;
+
+    if (e.target.closest('[data-aw-prev]')) {
+      if (estadoEntrenoVivo.currentExIdx > 0) {
+        estadoEntrenoVivo.currentExIdx--;
+        estadoEntrenoVivo.openRirPicker = null;
+        guardarRespaldoLocal();
+        renderizarSeriesEnVivo();
+      }
+      return;
+    }
+    if (e.target.closest('[data-aw-next]')) {
+      if (estadoEntrenoVivo.currentExIdx < estadoEntrenoVivo.ejercicios.length - 1) {
+        estadoEntrenoVivo.currentExIdx++;
+        estadoEntrenoVivo.openRirPicker = null;
+        guardarRespaldoLocal();
+        renderizarSeriesEnVivo();
+      }
+      return;
+    }
+    if (e.target.closest('[data-aw-finish]')) {
+      finalizarYGuardarEntreno();
+      return;
+    }
+    if (e.target.closest('[data-aw-open-add]')) {
+      abrirSheetAnadirEjercicio({
+        catalogo: obtenerEjerciciosCache(),
+        onSeleccionar: agregarEjercicioEnSesion
+      });
+      return;
+    }
+    if (e.target.closest('[data-aw-discard]')) {
+      cancelarEntrenoActivo();
+    }
+  });
+}
+
 export function initEntreno() {
+  manejarEventosContenedorVivo();
+  manejarNavegacionSesionActiva();
+
   document.getElementById('btn-iniciar-entreno').addEventListener('click', () => cargarEntrenoDelDia());
   document.getElementById('select-dia-entreno')?.addEventListener('change', () => {
     const btnIniciar = document.getElementById('btn-iniciar-entreno');
