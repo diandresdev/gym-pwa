@@ -216,6 +216,22 @@
           <div id="contenedor-historial-fechas">
             <p class="muted">Cargando tu historial...</p>
           </div>
+
+          <div id="card-analitica-muscular" class="card muscle-analytics-card">
+            <div class="muscle-analytics-head">
+              <div>
+                <h3 class="muscle-analytics-title">Volumen semanal por músculo</h3>
+                <p id="muscle-analytics-summary" class="muted muscle-analytics-summary">Calculando series...</p>
+              </div>
+              <div class="muscle-week-toggle" role="tablist" aria-label="Semana de analítica muscular">
+                <button type="button" class="tab-btn active" data-muscle-week="current" role="tab" aria-selected="true">Esta semana</button>
+                <button type="button" class="tab-btn" data-muscle-week="previous" role="tab" aria-selected="false">Semana pasada</button>
+              </div>
+            </div>
+            <div id="muscle-analytics-list" class="muscle-analytics-list">
+              <p class="muted">Cargando distribución semanal...</p>
+            </div>
+          </div>
         </div>
 
         <div id="panel-historial-graficas" class="hidden">

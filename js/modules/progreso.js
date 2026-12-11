@@ -9,10 +9,20 @@ let instanciaGrafico = null;
 let metricaActual = 'peso_maximo';
 let subtabActual = 'lista';
 let modoCarpetas = 'routine'; // 'routine' | 'date'
+let semanaMuscularActual = 'current'; // 'current' | 'previous'
 let rutinaCarpetaAbierta = null;
 let subcarpetasAbiertas = {};
 let ultimoTargetHist = null;
 let sesionesCache = [];
+
+const MUSCULO_META = [
+  { nombre: 'Pecho', color: '#2f80ed' },
+  { nombre: 'Espalda', color: '#22c55e' },
+  { nombre: 'Pierna', color: '#8b5cf6' },
+  { nombre: 'Hombro', color: '#f59e0b' },
+  { nombre: 'Brazo', color: '#ec4899' },
+  { nombre: 'Core / Otros', color: '#06b6d4' }
+];
 let rutinasHistorialCache = [];
 let csvDetalleCache = { targetId: null, filas: null };
 
@@ -719,15 +729,152 @@ export async function cargarHistorialResumen() {
     if (statSemEl) statSemEl.textContent = calcularRutinasHechasSemana(sesionesCache, rutinas);
 
     renderizarCarpetasHistorial();
+    renderizarAnaliticaMuscular();
   } catch (err) {
     sesionesCache = [];
     rutinasHistorialCache = [];
+    csvDetalleCache = { targetId: null, filas: [] };
+    renderizarAnaliticaMuscular();
     contenedor.innerHTML = `
       <div class="card historial-vacio">
         <p class="muted historial-error">No se pudo cargar el historial.</p>
       </div>
     `;
   }
+}
+
+/**
+ * Desplaza una fecha ISO ('YYYY-MM-DD') una cantidad exacta de días calendario.
+ */
+function desplazarFechaISO(fechaISO, dias) {
+  const base = new Date(`${fechaISO}T12:00:00Z`);
+  base.setUTCDate(base.getUTCDate() + dias);
+  return base.toISOString().slice(0, 10);
+}
+
+/**
+ * Normaliza el grupo muscular ignorando mayúsculas y tildes dentro de la taxonomía fija.
+ */
+function normalizarGrupoMuscular(grupo) {
+  const txt = normalizarTextoHist(grupo);
+  if (!txt) return 'Core / Otros';
+  if (/(pecho|pectoral)/.test(txt)) return 'Pecho';
+  if (/(espalda|dorsal|trapecio|lumbar)/.test(txt)) return 'Espalda';
+  if (/(pierna|cuadricep|femoral|isquio|gluteo|gemelo|pantorrilla|aductor|abductor)/.test(txt)) return 'Pierna';
+  if (/(hombro|deltoide)/.test(txt)) return 'Hombro';
+  if (/(brazo|bicep|tricep|antebrazo)/.test(txt)) return 'Brazo';
+  return 'Core / Otros';
+}
+
+/**
+ * Agrupa las series registradas de la semana elegida (Lun-Dom Lima) frente a la previa.
+ */
+function calcularResumenMuscularSemanal(filasCsv = [], semanaMode = 'current') {
+  const inicioSemanaVigente = obtenerInicioSemanaLima();
+  const inicioObjetivo = semanaMode === 'previous'
+    ? desplazarFechaISO(inicioSemanaVigente, -7)
+    : inicioSemanaVigente;
+  const finObjetivo = desplazarFechaISO(inicioObjetivo, 6);
+  const inicioPrevia = desplazarFechaISO(inicioObjetivo, -7);
+  const finPrevia = desplazarFechaISO(inicioObjetivo, -1);
+
+  const acumulados = {};
+  MUSCULO_META.forEach(m => {
+    acumulados[m.nombre] = { ...m, series: 0, seriesPrevias: 0, volumen: 0 };
+  });
+
+  (filasCsv || []).forEach(fila => {
+    const fecha = String(fila?.fecha || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
+
+    const enObjetivo = fecha >= inicioObjetivo && fecha <= finObjetivo;
+    const enPrevia = fecha >= inicioPrevia && fecha <= finPrevia;
+    if (!enObjetivo && !enPrevia) return;
+
+    const grupo = normalizarGrupoMuscular(fila?.grupo_muscular);
+    const bucket = acumulados[grupo] || acumulados['Core / Otros'];
+    if (enObjetivo) {
+      const peso = Math.max(0, Number(fila?.peso || 0) || 0);
+      const reps = Math.max(0, Number(fila?.repeticiones || 0) || 0);
+      bucket.series += 1;
+      bucket.volumen += peso * reps;
+    }
+    if (enPrevia) {
+      bucket.seriesPrevias += 1;
+    }
+  });
+
+  const grupos = Object.values(acumulados);
+  const maxSeries = grupos.reduce((max, g) => Math.max(max, g.series), 0);
+  const totalSeries = grupos.reduce((acc, g) => acc + g.series, 0);
+  const totalVolumen = grupos.reduce((acc, g) => acc + g.volumen, 0);
+
+  const activos = grupos
+    .filter(g => g.series > 0 || g.seriesPrevias > 0)
+    .map(g => {
+      const delta = g.series - g.seriesPrevias;
+      const pct = maxSeries > 0 ? Math.round((g.series / maxSeries) * 100) : 0;
+      return { ...g, delta, pct };
+    })
+    .sort((a, b) => b.series - a.series || b.volumen - a.volumen || b.seriesPrevias - a.seriesPrevias);
+
+  return {
+    inicioObjetivo,
+    finObjetivo,
+    totalSeries,
+    totalVolumen,
+    grupos: activos
+  };
+}
+
+/**
+ * Renderiza la tarjeta semanal de volumen y series por grupo muscular en Historial.
+ */
+function renderizarAnaliticaMuscular() {
+  const listaEl = document.getElementById('muscle-analytics-list');
+  const resumenEl = document.getElementById('muscle-analytics-summary');
+  if (!listaEl) return;
+
+  const resumen = calcularResumenMuscularSemanal(csvDetalleCache.filas || [], semanaMuscularActual);
+  const volLabel = `${Math.round(resumen.totalVolumen).toLocaleString('es-ES')} kg`;
+
+  if (resumenEl) {
+    resumenEl.textContent = resumen.totalSeries > 0
+      ? `${resumen.totalSeries} ${resumen.totalSeries === 1 ? 'serie' : 'series'} • ${volLabel} (ref. 10–20 s/sem)`
+      : '0 series registradas (ref. 10–20 s/sem)';
+  }
+
+  if (resumen.totalSeries === 0) {
+    const labelSemana = semanaMuscularActual === 'previous' ? 'la semana pasada' : 'esta semana';
+    listaEl.innerHTML = `<p class="muted muscle-analytics-empty">Sin series registradas en ${labelSemana}.</p>`;
+    return;
+  }
+
+  listaEl.innerHTML = resumen.grupos.map(g => {
+    const deltaClase = g.delta > 0 ? 'up' : (g.delta < 0 ? 'down' : 'flat');
+    const deltaTexto = g.delta > 0 ? `+${g.delta}` : (g.delta < 0 ? String(g.delta) : '=');
+    const volGrupo = `${Math.round(g.volumen).toLocaleString('es-ES')} kg`;
+    const seriesLabel = `${g.series} ${g.series === 1 ? 'serie' : 'series'}`;
+
+    return `
+      <div class="muscle-stat-row">
+        <div class="muscle-stat-top">
+          <span class="muscle-stat-badge">
+            <span class="muscle-stat-dot" style="background:${escaparHTML(g.color)}" aria-hidden="true"></span>
+            <span>${escaparHTML(g.nombre)}</span>
+          </span>
+          <div class="muscle-stat-metrics">
+            <span class="muscle-stat-sets">${seriesLabel}</span>
+            <span class="muscle-delta-pill ${deltaClase}" title="Respecto a la semana anterior">${deltaTexto}</span>
+            <span class="muscle-stat-vol">${volGrupo}</span>
+          </div>
+        </div>
+        <div class="muscle-bar-track" aria-hidden="true">
+          <div class="muscle-bar-fill" style="width:${g.pct}%;background:${escaparHTML(g.color)}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function renderizarFallbackSVG(wrap, puntos, valores) {
@@ -1051,6 +1198,18 @@ export function initProgreso() {
     if (btnSes) {
       abrirDetalleSesionSheet(btnSes.dataset.histSesion);
     }
+  });
+
+  document.querySelectorAll('[data-muscle-week]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      semanaMuscularActual = btn.dataset.muscleWeek === 'previous' ? 'previous' : 'current';
+      document.querySelectorAll('[data-muscle-week]').forEach(b => {
+        const activo = b === btn;
+        b.classList.toggle('active', activo);
+        b.setAttribute('aria-selected', String(activo));
+      });
+      renderizarAnaliticaMuscular();
+    });
   });
 
   document.querySelectorAll('[data-metrica-grafico]').forEach(btn => {

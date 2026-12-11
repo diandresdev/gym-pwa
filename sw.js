@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v4.1-prod'; // Fase 2 V4: notas técnicas persistentes por ejercicio y entreno activo
+const CACHE_NAME = 'gym-track-v4.2-prod'; // Fase 3 V4: analítica semanal por grupo muscular en Historial
 const ASSETS = [
   '/',
   '/index.html',
