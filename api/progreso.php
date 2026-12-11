@@ -143,7 +143,8 @@ if ($accion === 'historial') {
 
 if ($accion === 'csv') {
     $stmt = $pdo->prepare("
-        SELECT TO_CHAR(h.fecha, 'YYYY-MM-DD') AS fecha,
+        SELECT COALESCE(NULLIF(h.sesion_id, ''), TO_CHAR(h.fecha, 'YYYY-MM-DD')) AS sesion_id,
+               TO_CHAR(h.fecha, 'YYYY-MM-DD') AS fecha,
                COALESCE(NULLIF(h.rutina_nombre, ''), 'Entrenamiento') AS rutina_nombre,
                e.nombre AS ejercicio,
                e.grupo_muscular,

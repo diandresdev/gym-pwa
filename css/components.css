@@ -123,57 +123,6 @@ body {
   display: block;
 }
 
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: -18px -16px 18px;
-  padding: 12px 16px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-}
-
-.top-bar-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.top-bar-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.top-bar-logo svg {
-  width: 20px;
-  height: 20px;
-}
-
-.top-bar h2 {
-  font-size: 1.05rem;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.top-bar-sub {
-  font-size: 0.72rem;
-  line-height: 1.2;
-}
-
-.top-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .icon-btn {
   background: var(--surface);
   color: var(--text);
@@ -391,7 +340,7 @@ input:focus, select:focus {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 8px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -595,7 +544,7 @@ input:focus, select:focus {
 .entreno-meta-90 {
   color: var(--text-muted);
   font-weight: 600;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .aviso-90min {
@@ -653,17 +602,11 @@ input:focus, select:focus {
   letter-spacing: -0.02em;
 }
 
-#btn-iniciar-entreno,
-#btn-guardar-sesion {
+#btn-iniciar-entreno {
   min-height: 54px;
   border-radius: 18px;
   font-size: 1rem;
   font-weight: 700;
-}
-
-#btn-cancelar-entreno-abajo {
-  min-height: 46px;
-  margin-top: 14px !important;
 }
 
 #contenedor-series-vivo .card {
@@ -691,7 +634,7 @@ input:focus, select:focus {
   padding: 6px 6px 10px;
   margin-top: 2px;
   border-bottom: 1px solid var(--border);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -782,7 +725,7 @@ input:focus, select:focus {
 .serie-anterior {
   margin-top: 6px;
   padding-left: 6px;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 .serie-anterior-btn {
@@ -911,7 +854,7 @@ input:focus, select:focus {
 }
 
 .timer-label {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1028,7 +971,7 @@ input:focus, select:focus {
   border-radius: 9999px;
   min-height: 36px;
   padding: 6px 12px;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.16s ease, transform 0.15s ease;
@@ -1215,7 +1158,7 @@ input:focus, select:focus {
   background: var(--surface);
   color: var(--text-muted);
   border: 1px solid var(--border);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .historial-grupo-wrap {
@@ -1223,7 +1166,7 @@ input:focus, select:focus {
 }
 
 .historial-badge-grupo {
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   padding: 2px 7px;
 }
 
@@ -1291,7 +1234,7 @@ input:focus, select:focus {
 
 .session-series {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .session-ex-list {

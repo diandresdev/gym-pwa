@@ -8,6 +8,7 @@ let audioCtx = null;
 let descansoDefaultSec = 90;
 let sonidoDescanso = true;
 let vibracionDescanso = true;
+let deberiaMantenerPantalla = () => false;
 
 export function establecerPreferenciasTimer({
   descansoDefaultSec: nuevoDescanso,
@@ -37,6 +38,7 @@ export function obtenerPreferenciasTimer() {
 // Mantiene la pantalla del celular encendida durante el entrenamiento
 export async function activarPantallaEncendida() {
   if ('wakeLock' in navigator) {
+    if (wakeLock && !wakeLock.released) return;
     try {
       wakeLock = await navigator.wakeLock.request('screen');
     } catch (_) {}
@@ -240,7 +242,10 @@ export function detenerCronometro() {
   renderizarVisibilidadCronometro();
 }
 
-export function initTimer() {
+export function initTimer({ debeMantenerPantalla = null } = {}) {
+  if (typeof debeMantenerPantalla === 'function') {
+    deberiaMantenerPantalla = debeMantenerPantalla;
+  }
   document.getElementById('btn-saltar-timer')?.addEventListener('click', detenerCronometro);
   document.getElementById('btn-saltar-pildora')?.addEventListener('click', detenerCronometro);
   document.getElementById('btn-minimizar-timer')?.addEventListener('click', minimizarCronometro);
@@ -267,10 +272,13 @@ export function initTimer() {
     }
   });
 
-  // Si el usuario vuelve a abrir la pantalla o la app, recalcula y dispara alarma si ya venció
+  // Si el usuario vuelve a abrir la pantalla o la app, recalcula, dispara alarma y reactiva Wake Lock
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       actualizarCronometro();
+      if (deberiaMantenerPantalla()) {
+        activarPantallaEncendida();
+      }
     }
   });
   window.addEventListener('focus', actualizarCronometro);

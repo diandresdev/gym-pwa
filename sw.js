@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v3.7-prod'; // Hardening v4: storage seguro, errores/propiedad/transacción PHP y SW estricto
+const CACHE_NAME = 'gym-track-v3.8-prod'; // Mejoras rápidas: timeout 10s, arranque paralelo, WakeLock, confirmación borrado e índices SQL
 const ASSETS = [
   '/',
   '/index.html',

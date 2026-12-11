@@ -339,13 +339,17 @@ function configurarAccionesPerfilExtra() {
   sincronizarBotonesInstalacion();
 }
 
-export async function recargarDatosApp() {
-  await cargarDatosCompartidos();
-  await cargarEjercicios();
-  await cargarRutinas();
-  await verificarEntrenoPendiente();
-  await actualizarGrafico();
-  await cargarPerfilV2();
+export async function recargarDatosApp({ perfilPrefetch = null } = {}) {
+  await Promise.allSettled([
+    cargarDatosCompartidos(),
+    verificarEntrenoPendiente()
+  ]);
+  await Promise.allSettled([
+    cargarEjercicios(),
+    cargarRutinas(),
+    actualizarGrafico(),
+    cargarPerfilV2(perfilPrefetch)
+  ]);
   renderizarPanelDesarrollador();
 }
 
@@ -353,7 +357,7 @@ function ocultarSplash() {
   document.getElementById('app-splash')?.classList.add('hidden');
 }
 
-async function mostrarPantallaPrincipal() {
+async function mostrarPantallaPrincipal(perfilPrefetch = null) {
   document.getElementById('auth-view').classList.add('hidden');
   document.getElementById('app-view').classList.remove('hidden');
   document.getElementById('nav-inferior').classList.remove('hidden');
@@ -370,7 +374,7 @@ async function mostrarPantallaPrincipal() {
   sincronizarBotonesInstalacion();
   ocultarSplash();
   asegurarSentinelHistorial();
-  await recargarDatosApp();
+  await recargarDatosApp({ perfilPrefetch });
 }
 
 // Inicialización de la App
@@ -384,7 +388,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initAuth(mostrarPantallaPrincipal);
   initEjercicios();
   initRutinas();
-  initTimer();
+  initTimer({ debeMantenerPantalla: hayEntrenoActivo });
   initEntreno();
   initProgreso();
   initCompartir(recargarDatosApp);
@@ -419,7 +423,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         Storage.guardarSesion(AppState.token, resPerfil.usuario);
         aplicarTema(resPerfil.usuario.tema_oscuro);
       }
-      await mostrarPantallaPrincipal();
+      await mostrarPantallaPrincipal(resPerfil);
     } catch (_) {
       // Si dio 401, el interceptor ya disparó gym:sesion-expirada y borró el token
       if (!AppState.token) {

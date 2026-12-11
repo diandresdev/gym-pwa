@@ -1,6 +1,46 @@
 import { AppState } from './state.js';
 import { Storage } from './storage.js';
 
+const TIMEOUT_API_MS = 10000;
+const TTL_CSV_MS = 15000;
+const cacheCSV = new Map();
+
+export function invalidarCacheCSV(targetId = null) {
+  if (targetId !== null && targetId !== undefined) {
+    cacheCSV.delete(String(targetId));
+    return;
+  }
+  cacheCSV.clear();
+}
+
+export async function obtenerCSVCompartido(targetId, { forzar = false } = {}) {
+  const clave = String(targetId || '');
+  if (!clave) return [];
+
+  const entrada = cacheCSV.get(clave);
+  const ahora = Date.now();
+  if (!forzar && entrada) {
+    if (entrada.promesa) return entrada.promesa;
+    if (Array.isArray(entrada.datos) && (ahora - entrada.ts) < TTL_CSV_MS) {
+      return entrada.datos;
+    }
+  }
+
+  const promesa = peticionAPI(`progreso.php?accion=csv&usuario_id=${clave}`)
+    .then((filas) => {
+      const lista = Array.isArray(filas) ? filas : [];
+      cacheCSV.set(clave, { datos: lista, ts: Date.now(), promesa: null });
+      return lista;
+    })
+    .catch((err) => {
+      cacheCSV.delete(clave);
+      throw err;
+    });
+
+  cacheCSV.set(clave, { datos: null, ts: ahora, promesa });
+  return promesa;
+}
+
 export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
   const headers = {
     'Content-Type': 'application/json'
@@ -11,16 +51,30 @@ export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
     headers['Authorization'] = `Bearer ${AppState.token}`;
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_API_MS);
+
   const opciones = {
     method: metodo,
-    headers
+    headers,
+    signal: controller.signal
   };
 
   if (body && metodo !== 'GET') {
     opciones.body = JSON.stringify(body);
   }
 
-  const respuesta = await fetch(`./api/${endpoint}`, opciones);
+  let respuesta;
+  try {
+    respuesta = await fetch(`./api/${endpoint}`, opciones);
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Tiempo de espera agotado. Revisa tu conexión.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   let datos = {};
   try {
@@ -35,6 +89,7 @@ export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
 
   if (respuesta.status === 401 && habiaSesionActiva && !esAuthPublico) {
     const mensaje = datos.error || 'Tu sesión ha expirado. Inicia sesión nuevamente.';
+    invalidarCacheCSV();
     Storage.borrarSesion();
     AppState.usuario = null;
     AppState.token = null;
@@ -45,6 +100,10 @@ export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
 
   if (!respuesta.ok) {
     throw new Error(datos.error || 'Error en la comunicación con el servidor');
+  }
+
+  if (metodo !== 'GET' && /^(entreno|progreso|importar|ejercicios)\.php/.test(endpoint)) {
+    invalidarCacheCSV();
   }
 
   return datos;

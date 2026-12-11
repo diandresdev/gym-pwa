@@ -470,14 +470,21 @@ function abrirSheetConfirmarSalida() {
   });
 }
 
-export async function cargarPerfilV2() {
+export async function cargarPerfilV2(prefetchedRes = null) {
   if (!AppState.usuario) return;
 
   const targetId = AppState.obtenerTargetId();
   const soloLectura = AppState.esModoLectura();
 
   try {
-    const res = await peticionAPI(`auth.php?accion=perfil&usuario_id=${targetId}`);
+    const usarPrefetch = Boolean(
+      prefetchedRes
+      && prefetchedRes.usuario
+      && Number(prefetchedRes.usuario.id) === Number(targetId)
+    );
+    const res = usarPrefetch
+      ? prefetchedRes
+      : await peticionAPI(`auth.php?accion=perfil&usuario_id=${targetId}`);
     if (res.usuario) {
       perfilActualVisto = res.usuario;
       statsActuales = res.estadisticas || { entrenos: 0, volumen_kg: 0, racha_dias: 0, records: 0 };

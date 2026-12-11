@@ -1,4 +1,4 @@
-import { peticionAPI } from '../core/api.js';
+import { peticionAPI, obtenerCSVCompartido } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { escaparHTML } from '../core/utils.js';
 import { cargarEntrenoDelDia } from './entreno.js';
@@ -208,7 +208,7 @@ async function cargarRutinasHechasSemana(targetId, rutinas) {
   try {
     const [resSem, resCsv] = await Promise.allSettled([
       peticionAPI(`progreso.php?usuario_id=${targetId}&accion=historial&rango=semana`),
-      peticionAPI(`progreso.php?usuario_id=${targetId}&accion=csv`)
+      obtenerCSVCompartido(targetId)
     ]);
 
     const filasCsv = resCsv.status === 'fulfilled' && Array.isArray(resCsv.value) ? resCsv.value : null;
@@ -249,7 +249,7 @@ async function obtenerUltimasMarcasRutinas(targetId) {
     return ultimasMarcasCache.mapa;
   }
   try {
-    const filas = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
+    const filas = await obtenerCSVCompartido(targetId);
     const mapa = {};
     (Array.isArray(filas) ? filas : []).forEach(row => {
       const key = String(row.ejercicio || '').trim().toLowerCase();

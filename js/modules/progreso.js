@@ -1,4 +1,4 @@
-import { peticionAPI } from '../core/api.js';
+import { peticionAPI, obtenerCSVCompartido } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { escaparHTML } from '../core/utils.js';
 import { obtenerColorAcentoRutina } from './rutinas.js';
@@ -543,8 +543,7 @@ async function obtenerFilasCSVUsuario(targetId) {
   if (csvDetalleCache.targetId === targetId && Array.isArray(csvDetalleCache.filas)) {
     return csvDetalleCache.filas;
   }
-  const filas = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
-  const lista = Array.isArray(filas) ? filas : [];
+  const lista = await obtenerCSVCompartido(targetId);
   csvDetalleCache = { targetId, filas: lista };
   return lista;
 }
@@ -564,9 +563,16 @@ async function abrirDetalleSesionSheet(sesionKey) {
       ? `${escaparHTML(item.mejor_peso)}×${escaparHTML(item.mejor_reps)}`
       : `Máx ${escaparHTML(item.peso_max)}kg`;
 
+    const esClaveCsv = String(ses.sesion_key || '').startsWith('csv_');
     const setsDeDia = seriesDetalladas
       ? seriesDetalladas
-          .filter(f => String(f.fecha).slice(0, 10) === ses.fecha_dia && f.ejercicio === item.ejercicio)
+          .filter(f => {
+            if (f.ejercicio !== item.ejercicio) return false;
+            if (!esClaveCsv && f.sesion_id) {
+              return String(f.sesion_id) === String(ses.sesion_key);
+            }
+            return String(f.fecha).slice(0, 10) === ses.fecha_dia;
+          })
           .sort((a, b) => Number(a.numero_serie) - Number(b.numero_serie))
       : [];
 
@@ -684,7 +690,7 @@ export async function cargarHistorialResumen() {
   try {
     const [resHist, resCsv, resRutinas] = await Promise.allSettled([
       peticionAPI(`progreso.php?accion=historial&rango=mes&usuario_id=${targetId}`),
-      peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`),
+      obtenerCSVCompartido(targetId),
       peticionAPI(`rutinas.php?usuario_id=${targetId}`)
     ]);
 

@@ -1,8 +1,8 @@
-import { peticionAPI } from '../core/api.js';
+import { peticionAPI, obtenerCSVCompartido } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { escaparHTML, abrirEnlaceVideo } from '../core/utils.js';
 import { cargarRutinas } from './rutinas.js';
-import { openSheet, closeSheet, mostrarToast } from '../main.js';
+import { openSheet, goBackSheet, closeSheet, mostrarToast } from '../main.js';
 
 const PLANTILLA_BASE = {
   ejercicios: [
@@ -296,17 +296,33 @@ async function abrirDetalleEjercicioSheet(ejId) {
         abrirSheetEditarEjercicio(ej);
       });
 
-      content.querySelector('#ej-sheet-eliminar')?.addEventListener('click', async () => {
+      content.querySelector('#ej-sheet-eliminar')?.addEventListener('click', () => {
         if (AppState.esModoLectura()) return;
-        try {
-          await peticionAPI('ejercicios.php', 'POST', { accion: 'eliminar', id: ej.id });
-          closeSheet();
-          mostrarToast('Ejercicio eliminado', 'info');
-          await cargarEjercicios();
-          await cargarRutinas();
-        } catch (err) {
-          mostrarToast('No se pudo borrar: ' + err.message, 'error');
-        }
+        openSheet(`
+          <h3 id="gt-sheet-title" class="gt-sheet-title">¿Eliminar "${escaparHTML(ej.nombre)}"?</h3>
+          <p class="muted" style="margin-bottom: 16px;">Se quitará este ejercicio de tu biblioteca y de las rutinas donde esté asignado. Tu historial guardado se conservará.</p>
+          <div class="gt-sheet-actions">
+            <button type="button" class="btn btn-outline" id="ej-del-cancelar">Cancelar</button>
+            <button type="button" class="btn btn-danger" id="ej-del-confirmar">Sí, eliminar</button>
+          </div>
+        `, (subContent) => {
+          subContent.querySelector('#ej-del-cancelar')?.addEventListener('click', goBackSheet);
+          subContent.querySelector('#ej-del-confirmar')?.addEventListener('click', async (ev) => {
+            const btnDel = ev.currentTarget;
+            btnDel.disabled = true;
+            btnDel.textContent = 'Eliminando…';
+            try {
+              await peticionAPI('ejercicios.php', 'POST', { accion: 'eliminar', id: ej.id });
+              closeSheet();
+              mostrarToast('Ejercicio eliminado', 'info');
+              await Promise.allSettled([cargarEjercicios(), cargarRutinas()]);
+            } catch (err) {
+              btnDel.disabled = false;
+              btnDel.textContent = 'Sí, eliminar';
+              mostrarToast('No se pudo borrar: ' + err.message, 'error');
+            }
+          });
+        });
       });
     });
   };
@@ -549,7 +565,7 @@ export async function cargarEjercicios() {
   }
   const [resEj, resCsv] = await Promise.allSettled([
     peticionAPI(`ejercicios.php?usuario_id=${targetId}`),
-    peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`)
+    obtenerCSVCompartido(targetId)
   ]);
 
   ejerciciosCache = resEj.status === 'fulfilled' && Array.isArray(resEj.value) ? resEj.value : [];
