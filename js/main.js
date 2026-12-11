@@ -13,6 +13,82 @@ let seccionActiva = 'entrenar';
 let sheetStack = [];
 let sheetOnMountActual = null;
 let devModeActivo = false;
+let deferredInstallPrompt = null;
+
+function esAppInstaladaStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function esDispositivoIOS() {
+  return (/iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+    && !window.MSStream;
+}
+
+function sincronizarBotonesInstalacion() {
+  const oculto = esAppInstaladaStandalone() || (!deferredInstallPrompt && !esDispositivoIOS());
+  document.getElementById('btn-instalar-auth')?.classList.toggle('hidden', oculto);
+  document.getElementById('btn-instalar-perfil')?.classList.toggle('hidden', oculto);
+}
+
+function abrirSheetInstruccionesIOS() {
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Instalar en tu iPhone o iPad</h3>
+    <p class="muted" style="margin-bottom: 14px;">Agrega GymTrack a tu pantalla de inicio en 2 pasos desde Safari:</p>
+    <div class="ios-install-steps">
+      <div class="ios-install-step">
+        <span class="ios-install-num">1</span>
+        <span>Toca el botón <strong>Compartir</strong> (ícono de cuadrado con flecha hacia arriba).</span>
+      </div>
+      <div class="ios-install-step">
+        <span class="ios-install-num">2</span>
+        <span>Desliza hacia abajo y elige <strong>"Agregar a pantalla de inicio"</strong>.</span>
+      </div>
+    </div>
+    <button type="button" class="btn" id="ios-install-cerrar">Entendido</button>
+  `;
+  openSheet(html, (content) => {
+    content.querySelector('#ios-install-cerrar')?.addEventListener('click', closeSheet);
+  });
+}
+
+async function manejarClickInstalarApp() {
+  if (esAppInstaladaStandalone()) {
+    sincronizarBotonesInstalacion();
+    return;
+  }
+
+  if (deferredInstallPrompt) {
+    try {
+      await deferredInstallPrompt.prompt();
+      const resultado = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      sincronizarBotonesInstalacion();
+      if (resultado?.outcome === 'accepted') {
+        mostrarToast('¡Instalación iniciada!', 'success');
+      }
+    } catch (_) {
+      sincronizarBotonesInstalacion();
+    }
+    return;
+  }
+
+  if (esDispositivoIOS()) {
+    abrirSheetInstruccionesIOS();
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  sincronizarBotonesInstalacion();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  sincronizarBotonesInstalacion();
+  mostrarToast('¡GymTrack instalada en tu dispositivo!', 'success');
+});
 
 export function mostrarToast(mensaje, tipo = 'info') {
   const container = document.getElementById('gt-toast-container');
@@ -253,6 +329,14 @@ function configurarAccionesPerfilExtra() {
       await recargarDatosApp();
     }
   });
+
+  document.getElementById('btn-instalar-auth')?.addEventListener('click', manejarClickInstalarApp);
+  document.getElementById('btn-instalar-perfil')?.addEventListener('click', manejarClickInstalarApp);
+
+  const mqlStandalone = window.matchMedia('(display-mode: standalone)');
+  mqlStandalone.addEventListener?.('change', sincronizarBotonesInstalacion);
+  window.addEventListener('gym:sync-install-ui', sincronizarBotonesInstalacion);
+  sincronizarBotonesInstalacion();
 }
 
 export async function recargarDatosApp() {
@@ -283,6 +367,7 @@ async function mostrarPantallaPrincipal() {
 
   activarSeccion('entrenar');
   hidratarRutinasDesdeCache(AppState.obtenerTargetId());
+  sincronizarBotonesInstalacion();
   ocultarSplash();
   asegurarSentinelHistorial();
   await recargarDatosApp();
@@ -307,6 +392,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('gym:entreno-guardado', () => {
     cargarPerfilV2();
     renderizarPanelDesarrollador();
+  });
+
+  window.addEventListener('gym:plantilla-cargada', async () => {
+    await cargarEjercicios();
+    await actualizarGrafico();
   });
 
   window.addEventListener('gym:sesion-expirada', (e) => {
@@ -341,15 +431,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   } else {
     document.getElementById('auth-view')?.classList.remove('hidden');
+    sincronizarBotonesInstalacion();
     ocultarSplash();
   }
 });
 
 // Registro del Service Worker y Gatillo de Actualización Automática
 if ('serviceWorker' in navigator) {
+  let swRegistration = null;
+  let refreshing = false;
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
       .then((registration) => {
+        swRegistration = registration;
         console.log('ServiceWorker registrado con éxito');
         registration.update();
       })
@@ -358,7 +453,12 @@ if ('serviceWorker' in navigator) {
       });
   });
 
-  let refreshing = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && swRegistration) {
+      swRegistration.update().catch(() => {});
+    }
+  });
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!refreshing) {
       refreshing = true;

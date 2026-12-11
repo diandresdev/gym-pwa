@@ -63,6 +63,7 @@ export function obtenerColorAcentoRutina(nombre, idx = 0) {
 let rutinasCache = [];
 let diaSeleccionado = obtenerDiaHoyISO();
 let rutinasHechasSemana = {};
+let tieneSesionesHistorial = true;
 let ultimasMarcasCache = { targetId: null, mapa: null };
 let draftEdicion = null;
 
@@ -105,18 +106,20 @@ function leerCacheRutinas(targetId) {
     if (!parsed || !Array.isArray(parsed.rutinas)) return null;
     return {
       rutinas: parsed.rutinas,
-      hechasSemana: parsed.hechasSemana && typeof parsed.hechasSemana === 'object' ? parsed.hechasSemana : {}
+      hechasSemana: parsed.hechasSemana && typeof parsed.hechasSemana === 'object' ? parsed.hechasSemana : {},
+      tieneSesiones: parsed.tieneSesiones !== undefined ? Boolean(parsed.tieneSesiones) : true
     };
   } catch {
     return null;
   }
 }
 
-function guardarCacheRutinas(targetId, rutinas, hechasSemana) {
+function guardarCacheRutinas(targetId, rutinas, hechasSemana, tieneSesiones = true) {
   try {
     localStorage.setItem(claveCacheRutinas(targetId), JSON.stringify({
       rutinas: Array.isArray(rutinas) ? rutinas : [],
       hechasSemana: hechasSemana && typeof hechasSemana === 'object' ? hechasSemana : {},
+      tieneSesiones: Boolean(tieneSesiones),
       updatedAt: Date.now()
     }));
   } catch (_) {}
@@ -201,11 +204,20 @@ function sincronizarBotonNuevaRutina(soloLectura) {
 
 async function cargarRutinasHechasSemana(targetId, rutinas) {
   rutinasHechasSemana = {};
-  if (!rutinas.length) return;
 
   try {
-    const registros = await peticionAPI(`progreso.php?usuario_id=${targetId}&accion=historial&rango=semana`);
-    if (!Array.isArray(registros) || !registros.length) return;
+    const [resSem, resCsv] = await Promise.allSettled([
+      peticionAPI(`progreso.php?usuario_id=${targetId}&accion=historial&rango=semana`),
+      peticionAPI(`progreso.php?usuario_id=${targetId}&accion=csv`)
+    ]);
+
+    const filasCsv = resCsv.status === 'fulfilled' && Array.isArray(resCsv.value) ? resCsv.value : null;
+    if (filasCsv !== null) {
+      tieneSesionesHistorial = filasCsv.length > 0;
+    }
+
+    const registros = resSem.status === 'fulfilled' && Array.isArray(resSem.value) ? resSem.value : [];
+    if (!rutinas.length || !registros.length) return;
 
     const inicioSemana = obtenerInicioSemanaLima();
     const hoyLima = obtenerFechaLima();
@@ -266,6 +278,77 @@ function buscarRutinaPendienteAntes(diaObjetivo, movimientos) {
   return rutinasCache.find(r => !rutinasHechasSemana[String(r.id)]) || rutinasCache[0] || null;
 }
 
+function limpiarContenedorOnboarding(cardDia, btnIniciar) {
+  document.getElementById('onboarding-empty-actions')?.remove();
+  if (btnIniciar) btnIniciar.classList.remove('hidden');
+  if (cardDia) cardDia.classList.remove('is-onboarding');
+}
+
+function renderizarGuiaInicioRapido(soloLectura) {
+  const wrapId = 'onboarding-quickstart-wrap';
+  let wrap = document.getElementById(wrapId);
+  const mostrar = !soloLectura && !tieneSesionesHistorial;
+
+  if (!mostrar) {
+    wrap?.remove();
+    return;
+  }
+
+  const host = document.getElementById('tarjeta-inicio-entreno');
+  if (!host) return;
+
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = wrapId;
+    host.appendChild(wrap);
+  }
+
+  const paso1Hecho = rutinasCache.length > 0;
+  const completados = paso1Hecho ? 1 : 0;
+
+  wrap.innerHTML = `
+    <div class="card gt-quickstart-card">
+      <div class="gt-quickstart-head">
+        <strong>Tu inicio rápido</strong>
+        <span class="badge">${completados}/3</span>
+      </div>
+      <div class="gt-quickstart-steps">
+        <div class="gt-quickstart-step${paso1Hecho ? ' is-done' : ''}">
+          <span class="gt-quickstart-num">${paso1Hecho ? '✓' : '1'}</span>
+          <span>Tener al menos 1 rutina</span>
+        </div>
+        <div class="gt-quickstart-step">
+          <span class="gt-quickstart-num">2</span>
+          <span>Completar tu primer entrenamiento</span>
+        </div>
+        <div class="gt-quickstart-step">
+          <span class="gt-quickstart-num">3</span>
+          <span>Ver tu progreso en Historial</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function manejarCargaPlantillaBase(btn) {
+  if (AppState.esModoLectura()) return;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Cargando plantilla…';
+  }
+  try {
+    const res = await peticionAPI('rutinas.php', 'POST', { accion: 'cargar_plantilla_torso_pierna' });
+    mostrarToast(res.mensaje || 'Plantilla Torso/Pierna cargada', 'success');
+    await cargarRutinas();
+    window.dispatchEvent(new CustomEvent('gym:plantilla-cargada'));
+  } catch (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '⚡ Cargar plantilla Torso/Pierna';
+    }
+    mostrarToast(err.message || 'No se pudo cargar la plantilla', 'error');
+  }
+}
 function renderizarSemanaFlexible() {
   const targetId = AppState.obtenerTargetId();
   const soloLectura = AppState.esModoLectura();
@@ -313,6 +396,51 @@ function renderizarSemanaFlexible() {
   const descEl = document.getElementById('subtitulo-entreno-hoy');
   const btnOpciones = document.getElementById('btn-dia-opciones');
   const btnIniciar = document.getElementById('btn-iniciar-entreno');
+
+  if (!rutinasCache.length && !soloLectura) {
+    if (cardDia) {
+      cardDia.classList.remove('is-done', 'is-rest', 'rutina-accent-indigo', 'rutina-accent-emerald', 'rutina-accent-amber', 'rutina-accent-violet');
+      cardDia.classList.add('is-planned', 'rutina-accent-blue', 'is-onboarding');
+    }
+    if (subEl) {
+      subEl.classList.remove('is-done', 'is-rest');
+      subEl.textContent = 'Primeros pasos';
+    }
+    if (tituloEl) tituloEl.textContent = '¡Bienvenido a GymTrack!';
+    if (descEl) descEl.textContent = 'Arma tu plan o empieza con una plantilla lista';
+    if (btnOpciones) {
+      btnOpciones.dataset.rutinaId = '';
+      btnOpciones.dataset.accionDia = 'elegir';
+      btnOpciones.classList.add('hidden');
+    }
+    if (btnIniciar) {
+      btnIniciar.dataset.diaBase = '';
+      btnIniciar.classList.add('hidden');
+    }
+
+    if (cardDia) {
+      let actionsBox = document.getElementById('onboarding-empty-actions');
+      if (!actionsBox) {
+        actionsBox = document.createElement('div');
+        actionsBox.id = 'onboarding-empty-actions';
+        actionsBox.className = 'gt-onboarding-actions';
+        actionsBox.innerHTML = `
+          <button type="button" class="btn" id="btn-cargar-plantilla-base">⚡ Cargar plantilla Torso/Pierna</button>
+          <button type="button" class="btn btn-outline" id="btn-crear-primera-rutina">+ Crear mi primera rutina</button>
+        `;
+        cardDia.appendChild(actionsBox);
+        actionsBox.querySelector('#btn-cargar-plantilla-base')?.addEventListener('click', (e) => {
+          manejarCargaPlantillaBase(e.currentTarget);
+        });
+        actionsBox.querySelector('#btn-crear-primera-rutina')?.addEventListener('click', abrirCrearRutinaSheet);
+      }
+    }
+
+    renderizarGuiaInicioRapido(soloLectura);
+    return;
+  }
+
+  limpiarContenedorOnboarding(cardDia, btnIniciar);
 
   if (rutDia) {
     const hecha = !!rutinasHechasSemana[String(rutDia.id)];
@@ -388,6 +516,8 @@ function renderizarSemanaFlexible() {
       }
     }
   }
+
+  renderizarGuiaInicioRapido(soloLectura);
 }
 
 function renderizarListaRutinas() {
@@ -482,7 +612,6 @@ function abrirCrearRutinaSheet() {
   `;
 
   openSheet(html, (content) => {
-    content.querySelector('#sheet-rut-nombre')?.focus();
     content.querySelector('#sheet-rut-cancel')?.addEventListener('click', closeSheet);
     content.querySelector('#sheet-form-crear-rutina')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1104,11 +1233,13 @@ export function hidratarRutinasDesdeCache(targetIdOverride = null) {
   if (cache) {
     rutinasCache = cache.rutinas;
     rutinasHechasSemana = cache.hechasSemana;
+    tieneSesionesHistorial = cache.tieneSesiones;
     renderizarSemanaFlexible();
     renderizarListaRutinas();
     return true;
   }
 
+  document.getElementById('onboarding-quickstart-wrap')?.remove();
   pintarSkeletonsEntrenar();
   return false;
 }
@@ -1117,6 +1248,7 @@ export function marcarDiaEntrenadoInstantaneo(rutinaNombre, diaBase = null) {
   const targetId = AppState.obtenerTargetId();
   if (!targetId || !rutinasCache.length) return;
 
+  tieneSesionesHistorial = true;
   const normObjetivo = String(rutinaNombre || '').trim().toLowerCase();
   const encontrada = rutinasCache.find(r => {
     const nVis = obtenerNombreVisibleRutina(r, targetId).toLowerCase();
@@ -1127,10 +1259,10 @@ export function marcarDiaEntrenadoInstantaneo(rutinaNombre, diaBase = null) {
 
   if (encontrada) {
     rutinasHechasSemana[String(encontrada.id)] = true;
-    guardarCacheRutinas(targetId, rutinasCache, rutinasHechasSemana);
-    renderizarSemanaFlexible();
-    renderizarListaRutinas();
   }
+  guardarCacheRutinas(targetId, rutinasCache, rutinasHechasSemana, tieneSesionesHistorial);
+  renderizarSemanaFlexible();
+  renderizarListaRutinas();
 }
 
 export async function cargarRutinas() {
@@ -1146,7 +1278,7 @@ export async function cargarRutinas() {
 
     sincronizarBotonNuevaRutina(soloLectura);
     await cargarRutinasHechasSemana(targetId, rutinasCache);
-    guardarCacheRutinas(targetId, rutinasCache, rutinasHechasSemana);
+    guardarCacheRutinas(targetId, rutinasCache, rutinasHechasSemana, tieneSesionesHistorial);
     renderizarSemanaFlexible();
     renderizarListaRutinas();
   } catch (err) {

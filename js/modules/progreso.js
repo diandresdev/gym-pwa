@@ -11,6 +11,7 @@ let subtabActual = 'lista';
 let modoCarpetas = 'routine'; // 'routine' | 'date'
 let rutinaCarpetaAbierta = null;
 let subcarpetasAbiertas = {};
+let ultimoTargetHist = null;
 let sesionesCache = [];
 let rutinasHistorialCache = [];
 let csvDetalleCache = { targetId: null, filas: null };
@@ -496,10 +497,10 @@ function renderizarCarpetasHistorial() {
 
   contenedor.innerHTML = `
     <div class="hist-accordion-list">
-      ${mesesOrden.map((mKey, mIdx) => {
+      ${mesesOrden.map((mKey) => {
         const mObj = mesesMap[mKey];
         const mfKey = `date-m-${mKey}`;
-        const mesAbierto = subcarpetasAbiertas[mfKey] !== undefined ? subcarpetasAbiertas[mfKey] : mIdx === 0;
+        const mesAbierto = Boolean(subcarpetasAbiertas[mfKey]);
 
         return `
           <div class="hist-accordion">
@@ -518,7 +519,7 @@ function renderizarCarpetasHistorial() {
                 ${mObj.ordenSemanas.map((wLabel, wIdx) => {
                   const wSesiones = mObj.semanas[wLabel];
                   const wfKey = `date-w-${mKey}-${wLabel}`;
-                  const semAbierta = subcarpetasAbiertas[wfKey] !== undefined ? subcarpetasAbiertas[wfKey] : (mIdx === 0 && wIdx === 0);
+                  const semAbierta = subcarpetasAbiertas[wfKey] !== undefined ? subcarpetasAbiertas[wfKey] : wIdx === 0;
                   return `
                     <div class="hist-subweek">
                       <button type="button" class="hist-subweek-trigger" data-toggle-subfolder="${escaparHTML(wfKey)}" aria-expanded="${semAbierta}">
@@ -673,6 +674,10 @@ async function abrirDetalleSesionSheet(sesionKey) {
 
 export async function cargarHistorialResumen() {
   const targetId = AppState.obtenerTargetId();
+  if (ultimoTargetHist !== targetId) {
+    subcarpetasAbiertas = {};
+    ultimoTargetHist = targetId;
+  }
   const contenedor = document.getElementById('contenedor-historial-fechas');
   if (!contenedor) return;
 
@@ -908,37 +913,84 @@ function cambiarSubtabHistorial(subtab) {
   }
 }
 
+function escaparCeldaCSV(valor) {
+  const txt = String(valor ?? '');
+  if (/[",\r\n]/.test(txt)) {
+    return `"${txt.replace(/"/g, '""')}"`;
+  }
+  return txt;
+}
+
 async function exportarHistorialCSV() {
   try {
     const targetId = AppState.obtenerTargetId();
-    const filas = await obtenerFilasCSVUsuario(targetId);
+    const filas = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
+    const lista = Array.isArray(filas) ? filas : [];
 
-    if (!filas.length) {
+    if (!lista.length) {
       mostrarToast('Aún no hay series registradas para exportar.', 'info');
       return;
     }
 
-    const cabeceras = ['Fecha', 'Ejercicio', 'Grupo Muscular', 'Serie', 'Peso (kg)', 'Repeticiones', 'RIR'];
-    const lineasCSV = [
-      cabeceras.join(','),
-      ...filas.map(f => [
-        f.fecha,
-        `"${f.ejercicio.replace(/"/g, '""')}"`,
-        `"${f.grupo_muscular}"`,
-        f.numero_serie,
-        f.peso,
-        f.repeticiones,
-        f.rir
-      ].join(','))
+    const cabeceras = [
+      'Fecha',
+      'Rutina',
+      'Ejercicio',
+      'Grupo Muscular',
+      'Serie',
+      'Peso (kg)',
+      'Repeticiones',
+      'RIR',
+      'Volumen Serie (kg)',
+      '1RM Estimado (kg)'
     ];
 
-    const blob = new Blob(['\uFEFF' + lineasCSV.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const filasOrdenadas = [...lista].sort((a, b) => {
+      const fA = String(a.fecha || '').slice(0, 10);
+      const fB = String(b.fecha || '').slice(0, 10);
+      if (fA !== fB) return fB.localeCompare(fA);
+      const eCmp = String(a.ejercicio || '').localeCompare(String(b.ejercicio || ''), 'es');
+      if (eCmp !== 0) return eCmp;
+      return (Number(a.numero_serie) || 0) - (Number(b.numero_serie) || 0);
+    });
+
+    const lineasCSV = [
+      cabeceras.map(escaparCeldaCSV).join(','),
+      ...filasOrdenadas.map(f => {
+        const fecha = String(f.fecha || '').slice(0, 10);
+        const rutina = f.rutina_nombre || 'Entrenamiento';
+        const ejercicio = f.ejercicio || '';
+        const grupo = f.grupo_muscular || 'General';
+        const serie = Number(f.numero_serie) || 1;
+        const peso = Number(f.peso) || 0;
+        const reps = Number(f.repeticiones) || 0;
+        const rir = f.rir !== null && f.rir !== undefined && f.rir !== '' ? Number(f.rir) : 0;
+        const volSerie = Math.round(peso * reps * 100) / 100;
+        const e1rm = (peso > 0 && reps > 0)
+          ? Math.round(peso * (1 + reps / 30) * 10) / 10
+          : 0;
+
+        return [
+          fecha,
+          rutina,
+          ejercicio,
+          grupo,
+          serie,
+          peso,
+          reps,
+          rir,
+          volSerie,
+          e1rm
+        ].map(escaparCeldaCSV).join(',');
+      })
+    ];
+
+    const blob = new Blob(['\uFEFF' + lineasCSV.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const hoy = new Date();
-    const fechaLocal = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    const fechaLocal = obtenerFechaLima();
     const link = document.createElement('a');
     link.href = url;
-    link.download = `entrenamiento_${fechaLocal}.csv`;
+    link.download = `GymTrack_Historial_${fechaLocal}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -1,7 +1,10 @@
-const CACHE_NAME = 'gym-track-v3.2-prod'; // Splash, SWR + skeletons, sheets de cierre/celebración y limpieza Historial
+const CACHE_NAME = 'gym-track-v3.4-prod'; // Nuevo logo PWA, splash/login img y botón nativo Instalar App
 const ASSETS = [
   '/',
   '/index.html',
+  '/manifest.json',
+  '/icons/icon-192.png?v=2',
+  '/icons/icon-512.png?v=2',
   '/css/main.css',
   '/css/components.css',
   '/css/variables.css',
@@ -25,17 +28,12 @@ self.addEventListener('install', (event) => {
 // 2. Limpiar cachés viejos al activarse
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : Promise.resolve()))
+      ))
+      .then(() => self.clients.claim()) // Toma el control de todas las ventanas abiertas
   );
-  return self.clients.claim(); // Toma el control de todas las ventanas abiertas
 });
 
 // 3. Estrategia: Network First (Red primero, Caché de respaldo)

@@ -357,7 +357,6 @@ function abrirSheetNuevoEjercicio() {
   `;
 
   openSheet(html, (content) => {
-    content.querySelector('#sheet-ej-nombre')?.focus();
     content.querySelector('#sheet-ej-cancel')?.addEventListener('click', closeSheet);
     content.querySelector('#sheet-form-nuevo-ej')?.addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -143,12 +143,18 @@ if ($accion === 'historial') {
 
 if ($accion === 'csv') {
     $stmt = $pdo->prepare("
-        SELECT h.fecha, e.nombre AS ejercicio, e.grupo_muscular, 
-               h.numero_serie, h.peso, h.repeticiones, h.rir
+        SELECT TO_CHAR(h.fecha, 'YYYY-MM-DD') AS fecha,
+               COALESCE(NULLIF(h.rutina_nombre, ''), 'Entrenamiento') AS rutina_nombre,
+               e.nombre AS ejercicio,
+               e.grupo_muscular,
+               h.numero_serie,
+               h.peso,
+               h.repeticiones,
+               h.rir
         FROM historial_series h
         INNER JOIN ejercicios e ON e.id = h.ejercicio_id
         WHERE h.usuario_id = ?
-        ORDER BY h.fecha DESC, e.nombre ASC, h.numero_serie ASC
+        ORDER BY h.fecha DESC, h.id DESC, e.nombre ASC, h.numero_serie ASC
     ");
     $stmt->execute([$targetId]);
     responderJSON($stmt->fetchAll());

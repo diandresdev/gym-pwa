@@ -78,6 +78,7 @@ function limpiarVistaYSalir(mensajeAuth = '') {
   document.getElementById('nav-inferior')?.classList.add('hidden');
   document.getElementById('barra-entreno-minimizada')?.classList.add('hidden');
   document.getElementById('auth-view')?.classList.remove('hidden');
+  window.dispatchEvent(new CustomEvent('gym:sync-install-ui'));
   mostrarMensajeAuth(mensajeAuth);
 }
 

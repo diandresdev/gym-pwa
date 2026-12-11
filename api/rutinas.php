@@ -82,6 +82,95 @@ if ($metodo === 'POST') {
         responderJSON(["mensaje" => "Rutina eliminada"]);
     }
 
+    if ($accion === 'cargar_plantilla_torso_pierna') {
+        $stmtCount = $pdo->prepare("SELECT COUNT(*) FROM rutinas WHERE usuario_id = ?");
+        $stmtCount->execute([$usuario['id']]);
+        if ((int)$stmtCount->fetchColumn() > 0) {
+            responderJSON(["mensaje" => "Ya tienes rutinas configuradas", "creadas" => 0]);
+        }
+
+        $plantilla = [
+            [
+                'dia' => 2,
+                'nombre' => 'Torso A',
+                'ejercicios' => [
+                    ['Press de Banca', 'Pecho', 4],
+                    ['Remo con Barra', 'Espalda', 4],
+                    ['Press Militar', 'Hombro', 3],
+                    ['Jalón al Pecho', 'Espalda', 3],
+                    ['Curl de Bíceps con Barra', 'Brazo', 3]
+                ]
+            ],
+            [
+                'dia' => 4,
+                'nombre' => 'Pierna A',
+                'ejercicios' => [
+                    ['Sentadilla Libre', 'Pierna', 4],
+                    ['Peso Muerto Rumano', 'Pierna', 3],
+                    ['Prensa de 45°', 'Pierna', 3],
+                    ['Curl Femoral', 'Pierna', 3],
+                    ['Elevación de Talones', 'Pierna', 3]
+                ]
+            ],
+            [
+                'dia' => 6,
+                'nombre' => 'Torso B',
+                'ejercicios' => [
+                    ['Press Inclinado con Mancuernas', 'Pecho', 4],
+                    ['Remo en Polea Baja', 'Espalda', 4],
+                    ['Elevaciones Laterales', 'Hombro', 3],
+                    ['Face Pull', 'Espalda', 3],
+                    ['Extensión de Tríceps en Polea', 'Brazo', 3]
+                ]
+            ],
+            [
+                'dia' => 7,
+                'nombre' => 'Pierna B',
+                'ejercicios' => [
+                    ['Hip Thrust', 'Pierna', 4],
+                    ['Sentadilla Libre', 'Pierna', 3],
+                    ['Extensión de Cuádriceps', 'Pierna', 3],
+                    ['Curl Femoral', 'Pierna', 3],
+                    ['Elevación de Talones', 'Pierna', 3]
+                ]
+            ]
+        ];
+
+        try {
+            $pdo->beginTransaction();
+
+            $stmtBuscarEj = $pdo->prepare("SELECT id FROM ejercicios WHERE LOWER(nombre) = LOWER(?) AND usuario_id = ? LIMIT 1");
+            $stmtCrearEj = $pdo->prepare("INSERT INTO ejercicios (nombre, grupo_muscular, usuario_id) VALUES (?, ?, ?) RETURNING id");
+            $stmtCrearRut = $pdo->prepare("INSERT INTO rutinas (usuario_id, nombre, dia_semana) VALUES (?, ?, ?) RETURNING id");
+            $stmtAsignar = $pdo->prepare("
+                INSERT INTO rutina_ejercicios (rutina_id, ejercicio_id, series_objetivo, descanso_segundos, orden)
+                VALUES (?, ?, ?, 120, ?)
+            ");
+
+            foreach ($plantilla as $rut) {
+                $stmtCrearRut->execute([$usuario['id'], $rut['nombre'], $rut['dia']]);
+                $rutId = $stmtCrearRut->fetchColumn();
+                $orden = 1;
+                foreach ($rut['ejercicios'] as [$ejNombre, $grupo, $series]) {
+                    $stmtBuscarEj->execute([$ejNombre, $usuario['id']]);
+                    $ejId = $stmtBuscarEj->fetchColumn();
+                    if (!$ejId) {
+                        $stmtCrearEj->execute([$ejNombre, $grupo, $usuario['id']]);
+                        $ejId = $stmtCrearEj->fetchColumn();
+                    }
+                    $stmtAsignar->execute([$rutId, $ejId, $series, $orden]);
+                    $orden++;
+                }
+            }
+
+            $pdo->commit();
+            responderJSON(["mensaje" => "Plantilla Torso/Pierna cargada (4 rutinas)", "creadas" => 4], 201);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            responderJSON(["error" => "No se pudo cargar la plantilla base"], 500);
+        }
+    }
+
     if ($accion === 'quitar_ejercicio') {
         $asignacionId = (int)($input['asignacion_id'] ?? 0);
         $stmt = $pdo->prepare("

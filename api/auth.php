@@ -192,6 +192,40 @@ if ($metodo === 'GET') {
 $input = leerBodyJSON();
 $accion = $input['accion'] ?? '';
 
+function insertarCatalogoBaseUsuario($pdo, $usuarioId) {
+    $stmtCount = $pdo->prepare("SELECT COUNT(*) FROM ejercicios WHERE usuario_id = ?");
+    $stmtCount->execute([$usuarioId]);
+    if ((int)$stmtCount->fetchColumn() > 0) {
+        return;
+    }
+
+    $ejerciciosBase = [
+        ['Press de Banca', 'Pecho'],
+        ['Press Inclinado con Mancuernas', 'Pecho'],
+        ['Aperturas en Polea', 'Pecho'],
+        ['Jalón al Pecho', 'Espalda'],
+        ['Remo con Barra', 'Espalda'],
+        ['Remo en Polea Baja', 'Espalda'],
+        ['Face Pull', 'Espalda'],
+        ['Sentadilla Libre', 'Pierna'],
+        ['Prensa de 45°', 'Pierna'],
+        ['Hip Thrust', 'Pierna'],
+        ['Peso Muerto Rumano', 'Pierna'],
+        ['Curl Femoral', 'Pierna'],
+        ['Extensión de Cuádriceps', 'Pierna'],
+        ['Elevación de Talones', 'Pierna'],
+        ['Press Militar', 'Hombro'],
+        ['Elevaciones Laterales', 'Hombro'],
+        ['Curl de Bíceps con Barra', 'Brazo'],
+        ['Extensión de Tríceps en Polea', 'Brazo']
+    ];
+
+    $stmtIns = $pdo->prepare("INSERT INTO ejercicios (nombre, grupo_muscular, usuario_id) VALUES (?, ?, ?)");
+    foreach ($ejerciciosBase as [$nombreEj, $grupo]) {
+        $stmtIns->execute([$nombreEj, $grupo, $usuarioId]);
+    }
+}
+
 if ($accion === 'registro') {
     $nombre = trim($input['nombre'] ?? '');
     $correo = strtolower(trim($input['correo'] ?? ''));
@@ -220,6 +254,12 @@ if ($accion === 'registro') {
         ");
         $stmt->execute([$nombre, $correo, $passHash, $secretoHash, $token]);
         $usuario = $stmt->fetch();
+
+        if (!empty($usuario['id'])) {
+            try {
+                insertarCatalogoBaseUsuario($pdo, (int)$usuario['id']);
+            } catch (Throwable $ignored) {}
+        }
 
         responderJSON([
             "token" => $token,
