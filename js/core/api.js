@@ -69,9 +69,14 @@ export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
     respuesta = await fetch(`./api/${endpoint}`, opciones);
   } catch (err) {
     if (err?.name === 'AbortError') {
-      throw new Error('Tiempo de espera agotado. Revisa tu conexión.');
+      const timeoutErr = new Error('Tiempo de espera agotado. Revisa tu conexión.');
+      timeoutErr.esErrorRed = true;
+      timeoutErr.esTimeout = true;
+      throw timeoutErr;
     }
-    throw err;
+    const netErr = new Error(err?.message || 'Error de conexión con el servidor.');
+    netErr.esErrorRed = true;
+    throw netErr;
   } finally {
     clearTimeout(timeoutId);
   }
@@ -95,11 +100,15 @@ export async function peticionAPI(endpoint, metodo = 'GET', body = null) {
     AppState.token = null;
     AppState.perfilVistoId = null;
     window.dispatchEvent(new CustomEvent('gym:sesion-expirada', { detail: { mensaje } }));
-    throw new Error(mensaje);
+    const authErr = new Error(mensaje);
+    authErr.status = 401;
+    throw authErr;
   }
 
   if (!respuesta.ok) {
-    throw new Error(datos.error || 'Error en la comunicación con el servidor');
+    const httpErr = new Error(datos.error || 'Error en la comunicación con el servidor');
+    httpErr.status = respuesta.status;
+    throw httpErr;
   }
 
   if (metodo !== 'GET' && /^(entreno|progreso|importar|ejercicios)\.php/.test(endpoint)) {

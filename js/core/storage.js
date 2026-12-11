@@ -1,4 +1,5 @@
 const KEY_AUTH = 'gym_pwa_auth';
+const KEY_COLA_OFFLINE = 'gym_cola_offline_v1';
 const MAX_EDAD_RESPALDO_MS = 12 * 60 * 60 * 1000; // 12 horas
 
 function obtenerFechaLima(ms = Date.now()) {
@@ -84,5 +85,67 @@ export const Storage = {
 
   limpiarEntrenoTemporal(usuarioId) {
     localStorage.removeItem(`gym_temp_workout_${usuarioId}`);
+  },
+
+  obtenerColaOffline(usuarioId = null) {
+    try {
+      const raw = localStorage.getItem(KEY_COLA_OFFLINE);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        localStorage.removeItem(KEY_COLA_OFFLINE);
+        return [];
+      }
+      const valida = parsed.filter(item => item && typeof item === 'object' && item.sesion_id);
+      if (usuarioId !== null && usuarioId !== undefined) {
+        return valida.filter(item => Number(item.usuario_id) === Number(usuarioId));
+      }
+      return valida;
+    } catch (_) {
+      try {
+        localStorage.removeItem(KEY_COLA_OFFLINE);
+      } catch (_) {}
+      return [];
+    }
+  },
+
+  encolarSesionOffline(payloadSesion) {
+    if (!payloadSesion || typeof payloadSesion !== 'object' || !payloadSesion.sesion_id || !payloadSesion.usuario_id) {
+      return [];
+    }
+    try {
+      const cola = this.obtenerColaOffline();
+      const yaExiste = cola.some(item =>
+        String(item.sesion_id) === String(payloadSesion.sesion_id)
+        && Number(item.usuario_id) === Number(payloadSesion.usuario_id)
+      );
+      if (!yaExiste) {
+        cola.push({
+          ...payloadSesion,
+          encolada_en: payloadSesion.encolada_en || Date.now()
+        });
+        localStorage.setItem(KEY_COLA_OFFLINE, JSON.stringify(cola));
+      }
+      return cola;
+    } catch (_) {
+      return [];
+    }
+  },
+
+  eliminarSesionDeCola(sesionId) {
+    if (!sesionId) return [];
+    try {
+      const filtrada = this.obtenerColaOffline().filter(
+        item => String(item.sesion_id) !== String(sesionId)
+      );
+      if (!filtrada.length) {
+        localStorage.removeItem(KEY_COLA_OFFLINE);
+      } else {
+        localStorage.setItem(KEY_COLA_OFFLINE, JSON.stringify(filtrada));
+      }
+      return filtrada;
+    } catch (_) {
+      return [];
+    }
   }
 };

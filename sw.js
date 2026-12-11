@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v3.8-prod'; // Mejoras rápidas: timeout 10s, arranque paralelo, WakeLock, confirmación borrado e índices SQL
+const CACHE_NAME = 'gym-track-v4.0-prod'; // Fase 1 V4: cola offline real con sincronización diferida e idempotencia
 const ASSETS = [
   '/',
   '/index.html',

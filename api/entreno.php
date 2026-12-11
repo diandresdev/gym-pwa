@@ -92,8 +92,20 @@ if ($metodo === 'POST') {
         return function_exists('mb_substr') ? mb_substr($txt, 0, $max, 'UTF-8') : substr($txt, 0, $max);
     };
 
-    $sesionId = trim((string)($input['sesion_id'] ?? ''));
-    $sesionId = $sesionId !== '' ? $recortar($sesionId, 80) : ('ses_' . bin2hex(random_bytes(8)));
+    $sesionIdEnviado = trim((string)($input['sesion_id'] ?? ''));
+    $sesionId = $sesionIdEnviado !== '' ? $recortar($sesionIdEnviado, 80) : ('ses_' . bin2hex(random_bytes(8)));
+
+    if ($sesionIdEnviado !== '') {
+        $stmtDup = $pdo->prepare("SELECT 1 FROM historial_series WHERE usuario_id = ? AND sesion_id = ? LIMIT 1");
+        $stmtDup->execute([$usuario['id'], $sesionId]);
+        if ($stmtDup->fetchColumn()) {
+            responderJSON([
+                "ok" => true,
+                "duplicada" => true,
+                "mensaje" => "Sesión ya sincronizada"
+            ]);
+        }
+    }
 
     $rutinaTxt = trim((string)($input['rutina_nombre'] ?? ''));
     $rutinaNombre = $rutinaTxt !== '' ? $recortar($rutinaTxt, 120) : null;
@@ -198,7 +210,7 @@ if ($metodo === 'POST') {
         }
 
         $pdo->commit();
-        responderJSON(["mensaje" => "Se guardaron $guardadas series en tu historial"]);
+        responderJSON(["ok" => true, "mensaje" => "Se guardaron $guardadas series en tu historial"]);
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         error_log("Error al guardar entrenamiento: " . $e->getMessage());

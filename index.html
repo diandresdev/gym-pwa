@@ -108,6 +108,12 @@
           </div>
         </div>
 
+        <!-- Banner de sincronización offline pendiente -->
+        <div id="banner-cola-offline-entreno" class="sync-pending-banner hidden" role="status" aria-live="polite">
+          <span class="sync-pending-text" data-sync-pending-text>⏳ 1 sesión pendiente de sincronizar</span>
+          <button type="button" class="btn-sync-now" data-sync-cola-btn>Sincronizar ahora</button>
+        </div>
+
         <!-- Tarjeta de inicio / Semana Flexible -->
         <div id="tarjeta-inicio-entreno" class="week-wrap-block">
           <div class="card week-strip-card">
@@ -179,6 +185,11 @@
               <button type="button" id="subtab-prog-btn" class="tab-btn" data-subtab-hist="graficas" role="tab" aria-selected="false">Gráficas</button>
             </div>
           </div>
+        </div>
+
+        <div id="banner-cola-offline-hist" class="sync-pending-banner hidden" role="status" aria-live="polite">
+          <span class="sync-pending-text" data-sync-pending-text>⏳ 1 sesión pendiente de sincronizar</span>
+          <button type="button" class="btn-sync-now" data-sync-cola-btn>Sincronizar ahora</button>
         </div>
 
         <div id="panel-historial-lista">

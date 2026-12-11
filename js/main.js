@@ -5,7 +5,7 @@ import { initAuth, aplicarTema, cargarPerfilV2, manejarSesionExpirada } from './
 import { initEjercicios, cargarEjercicios } from './modules/ejercicios.js';
 import { initRutinas, cargarRutinas, hidratarRutinasDesdeCache } from './modules/rutinas.js';
 import { initTimer, establecerPreferenciasTimer, obtenerPreferenciasTimer } from './modules/timer.js';
-import { initEntreno, verificarEntrenoPendiente, hayEntrenoActivo } from './modules/entreno.js';
+import { initEntreno, verificarEntrenoPendiente, hayEntrenoActivo, sincronizarColaOffline, actualizarIndicadorColaOffline } from './modules/entreno.js';
 import { initProgreso, actualizarGrafico } from './modules/progreso.js';
 import { initCompartir, cargarDatosCompartidos } from './modules/compartir.js';
 
@@ -340,6 +340,10 @@ function configurarAccionesPerfilExtra() {
 }
 
 export async function recargarDatosApp({ perfilPrefetch = null } = {}) {
+  actualizarIndicadorColaOffline();
+  if (navigator.onLine) {
+    await sincronizarColaOffline({ silencioso: true });
+  }
   await Promise.allSettled([
     cargarDatosCompartidos(),
     verificarEntrenoPendiente()
@@ -350,6 +354,7 @@ export async function recargarDatosApp({ perfilPrefetch = null } = {}) {
     actualizarGrafico(),
     cargarPerfilV2(perfilPrefetch)
   ]);
+  actualizarIndicadorColaOffline();
   renderizarPanelDesarrollador();
 }
 
@@ -403,10 +408,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     await actualizarGrafico();
   });
 
+  window.addEventListener('gym:cola-sincronizada', async () => {
+    await Promise.allSettled([
+      cargarEjercicios(),
+      cargarRutinas(),
+      actualizarGrafico(),
+      cargarPerfilV2()
+    ]);
+    renderizarPanelDesarrollador();
+  });
+
+  window.addEventListener('online', () => {
+    sincronizarColaOffline({ silencioso: false });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      sincronizarColaOffline({ silencioso: true });
+    }
+  });
+
+  document.querySelectorAll('[data-sync-cola-btn]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sincronizarColaOffline({ silencioso: false });
+    });
+  });
+
   window.addEventListener('gym:sesion-expirada', (e) => {
     closeSheet();
     ocultarSplash();
     manejarSesionExpirada(e.detail?.mensaje);
+    actualizarIndicadorColaOffline();
   });
 
   const sesionGuardada = Storage.obtenerSesion();

@@ -1,4 +1,4 @@
-import { peticionAPI } from '../core/api.js';
+import { peticionAPI, invalidarCacheCSV } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { Storage } from '../core/storage.js';
 import { abrirEnlaceVideo } from '../core/utils.js';
@@ -26,6 +26,47 @@ const LIMITE_90_MIN_MS = 90 * 60 * 1000;
 let estadoEntrenoVivo = null;
 let intervaloTranscurrido = null;
 let sesionMinimizada = false;
+let sincronizandoColaPromesa = null;
+
+function generarSesionIdCliente() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `ses_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  }
+  return `ses_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function esErrorConectividad(err) {
+  if (!navigator.onLine) return true;
+  if (err?.esErrorRed || err?.name === 'AbortError') return true;
+  if (err?.status >= 500) return false;
+  return /tiempo de espera|failed to fetch|networkerror|load failed/i.test(String(err?.message || ''));
+}
+
+export function actualizarIndicadorColaOffline() {
+  const banners = [
+    document.getElementById('banner-cola-offline-entreno'),
+    document.getElementById('banner-cola-offline-hist')
+  ].filter(Boolean);
+  if (!banners.length) return;
+
+  const uid = AppState.usuario?.id;
+  const soloLectura = AppState.esModoLectura();
+  const pendientes = (uid && !soloLectura) ? Storage.obtenerColaOffline(uid).length : 0;
+  const enSync = Boolean(sincronizandoColaPromesa);
+
+  banners.forEach(banner => {
+    banner.classList.toggle('hidden', pendientes === 0);
+    const txtEl = banner.querySelector('[data-sync-pending-text]');
+    const btnEl = banner.querySelector('[data-sync-cola-btn]');
+    if (txtEl && pendientes > 0) {
+      txtEl.textContent = `⏳ ${pendientes} ${pendientes === 1 ? 'sesión pendiente' : 'sesiones pendientes'} de sincronizar`;
+    }
+    if (btnEl) {
+      btnEl.disabled = enSync;
+      btnEl.textContent = enSync ? 'Sincronizando…' : 'Sincronizar ahora';
+    }
+  });
+}
 
 export function hayEntrenoActivo() {
   return Boolean(estadoEntrenoVivo && !AppState.esModoLectura());
@@ -276,7 +317,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
 
     const ahoraMs = Date.now();
     estadoEntrenoVivo = {
-      sesionId: `ses_${ahoraMs}_${Math.random().toString(36).slice(2, 8)}`,
+      sesionId: generarSesionIdCliente(),
       rutinaNombre: datos.rutina.nombre,
       diaBase: diaElegido,
       inicioMs: ahoraMs,
@@ -466,6 +507,109 @@ async function detectarNuevosPRs(porEjercicio) {
   }
 }
 
+async function finalizarLimpiezaEntrenoActivo() {
+  if (AppState.usuario?.id) {
+    Storage.limpiarEntrenoTemporal(AppState.usuario.id);
+  }
+  estadoEntrenoVivo = null;
+  sesionMinimizada = false;
+  detenerRelojEntreno();
+  detenerCronometro();
+  await liberarPantallaEncendida();
+
+  const cont = document.getElementById('contenedor-series-vivo');
+  if (cont) cont.innerHTML = '';
+  actualizarInterfazEstado(false);
+  closeSheet();
+}
+
+export async function sincronizarColaOffline({ silencioso = true } = {}) {
+  if (sincronizandoColaPromesa) {
+    return sincronizandoColaPromesa;
+  }
+
+  const usuarioId = AppState.usuario?.id;
+  if (!AppState.token || !usuarioId) {
+    actualizarIndicadorColaOffline();
+    return { sincronizadas: 0, pendientes: 0 };
+  }
+
+  const colaInicial = Storage.obtenerColaOffline(usuarioId);
+  if (!colaInicial.length) {
+    actualizarIndicadorColaOffline();
+    return { sincronizadas: 0, pendientes: 0 };
+  }
+
+  if (!navigator.onLine) {
+    actualizarIndicadorColaOffline();
+    if (!silencioso) {
+      mostrarToast('Aún sin conexión. Se subirá automáticamente al volver la señal.', 'info');
+    }
+    return { sincronizadas: 0, pendientes: colaInicial.length };
+  }
+
+  sincronizandoColaPromesa = (async () => {
+    let sincronizadas = 0;
+    let huboRechazo4xx = false;
+
+    for (const item of colaInicial) {
+      try {
+        await peticionAPI('entreno.php', 'POST', {
+          sesion_id: item.sesion_id,
+          rutina_nombre: item.rutina_nombre,
+          duracion_sec: item.duracion_sec,
+          series: item.series
+        });
+        Storage.eliminarSesionDeCola(item.sesion_id);
+        sincronizadas++;
+      } catch (err) {
+        if (err?.status === 401) {
+          break;
+        }
+        if (err?.status >= 400 && err?.status < 500) {
+          Storage.eliminarSesionDeCola(item.sesion_id);
+          huboRechazo4xx = true;
+          mostrarToast(err.message || 'Una sesión pendiente no pasó validación y se descartó de la cola.', 'error');
+          continue;
+        }
+        if (!silencioso) {
+          mostrarToast(err.message || 'No se pudo completar la sincronización ahora.', 'info');
+        }
+        break;
+      }
+    }
+
+    return { sincronizadas, huboRechazo4xx };
+  })();
+
+  actualizarIndicadorColaOffline();
+
+  let resultado = { sincronizadas: 0, huboRechazo4xx: false };
+  try {
+    resultado = await sincronizandoColaPromesa;
+  } finally {
+    sincronizandoColaPromesa = null;
+    actualizarIndicadorColaOffline();
+  }
+
+  if (resultado.sincronizadas > 0) {
+    invalidarCacheCSV(usuarioId);
+    mostrarToast(
+      `${resultado.sincronizadas} ${resultado.sincronizadas === 1 ? 'sesión sincronizada' : 'sesiones sincronizadas'}`,
+      'success'
+    );
+    window.dispatchEvent(new CustomEvent('gym:entreno-guardado', { detail: { desdeColaOffline: true } }));
+    window.dispatchEvent(new CustomEvent('gym:cola-sincronizada'));
+  } else if (!silencioso && !resultado.huboRechazo4xx && Storage.obtenerColaOffline(usuarioId).length === 0) {
+    mostrarToast('Todo sincronizado', 'success');
+  }
+
+  return {
+    sincronizadas: resultado.sincronizadas,
+    pendientes: Storage.obtenerColaOffline(usuarioId).length
+  };
+}
+
 async function ejecutarGuardadoEntreno(btnGuardar = null) {
   if (!estadoEntrenoVivo) return;
 
@@ -475,34 +619,54 @@ async function ejecutarGuardadoEntreno(btnGuardar = null) {
     return;
   }
 
+  if (!estadoEntrenoVivo.sesionId) {
+    estadoEntrenoVivo.sesionId = generarSesionIdCliente();
+    guardarRespaldoLocal();
+  }
+
+  const sesionId = estadoEntrenoVivo.sesionId;
+  const payload = {
+    sesion_id: sesionId,
+    rutina_nombre: resumen.rutinaNombre,
+    duracion_sec: resumen.duracionSeg,
+    series: resumen.seriesParaEnviar
+  };
+
+  const guardarEnColaOffline = async () => {
+    Storage.encolarSesionOffline({
+      ...payload,
+      usuario_id: AppState.usuario.id,
+      dia_base: resumen.diaBase ?? null
+    });
+    await finalizarLimpiezaEntrenoActivo();
+    actualizarIndicadorColaOffline();
+    window.dispatchEvent(new CustomEvent('gym:entreno-guardado', {
+      detail: {
+        rutinaNombre: resumen.rutinaNombre,
+        diaBase: resumen.diaBase,
+        offline: true
+      }
+    }));
+    mostrarToast('Sin conexión: sesión guardada en el teléfono. Se subirá sola al volver la señal.', 'info');
+  };
+
   if (btnGuardar) {
     btnGuardar.disabled = true;
     btnGuardar.textContent = 'Guardando…';
   }
 
-  try {
-    const sesionId = estadoEntrenoVivo.sesionId
-      || `ses_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  if (!navigator.onLine) {
+    await guardarEnColaOffline();
+    return;
+  }
 
+  try {
     const prs = await detectarNuevosPRs(resumen.porEjercicio);
 
-    await peticionAPI('entreno.php', 'POST', {
-      sesion_id: sesionId,
-      rutina_nombre: resumen.rutinaNombre,
-      duracion_sec: resumen.duracionSeg,
-      series: resumen.seriesParaEnviar
-    });
+    await peticionAPI('entreno.php', 'POST', payload);
 
-    Storage.limpiarEntrenoTemporal(AppState.usuario.id);
-    estadoEntrenoVivo = null;
-    sesionMinimizada = false;
-    detenerRelojEntreno();
-    detenerCronometro();
-    await liberarPantallaEncendida();
-
-    document.getElementById('contenedor-series-vivo').innerHTML = '';
-    actualizarInterfazEstado(false);
-    closeSheet();
+    await finalizarLimpiezaEntrenoActivo();
+    actualizarIndicadorColaOffline();
 
     window.dispatchEvent(new CustomEvent('gym:entreno-guardado', {
       detail: {
@@ -519,6 +683,11 @@ async function ejecutarGuardadoEntreno(btnGuardar = null) {
       prs
     });
   } catch (err) {
+    if (esErrorConectividad(err)) {
+      await guardarEnColaOffline();
+      return;
+    }
+
     if (btnGuardar) {
       btnGuardar.disabled = false;
       btnGuardar.textContent = 'Guardar entrenamiento';
