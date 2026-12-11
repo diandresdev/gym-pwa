@@ -1,6 +1,38 @@
 <?php
 require_once __DIR__ . '/config/auth_guard.php';
 
+function verificarEjerciciosPropios($pdo, $usuarioId, array $ejercicioIds) {
+    $unicos = array_values(array_unique(array_map('intval', $ejercicioIds)));
+    if (empty($unicos)) {
+        return true;
+    }
+    foreach ($unicos as $eid) {
+        if ($eid <= 0) return false;
+    }
+    $placeholders = implode(',', array_fill(0, count($unicos), '?'));
+    $stmt = $pdo->prepare("SELECT id FROM ejercicios WHERE usuario_id = ? AND id IN ($placeholders)");
+    $stmt->execute(array_merge([(int)$usuarioId], $unicos));
+    return count($stmt->fetchAll(PDO::FETCH_COLUMN)) === count($unicos);
+}
+
+function tieneColumnaRepeticionesObjetivo($pdo) {
+    static $existe = null;
+    if ($existe !== null) {
+        return $existe;
+    }
+    $stmt = $pdo->prepare("
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'rutina_ejercicios'
+          AND column_name = 'repeticiones_objetivo'
+        LIMIT 1
+    ");
+    $stmt->execute();
+    $existe = (bool)$stmt->fetchColumn();
+    return $existe;
+}
+
 $usuario = exigirUsuario($pdo);
 $metodo = $_SERVER['REQUEST_METHOD'];
 
@@ -58,21 +90,156 @@ if ($metodo === 'POST') {
         $rutinaId = (int)($input['rutina_id'] ?? 0);
         $ejercicioId = (int)($input['ejercicio_id'] ?? 0);
         $series = (int)($input['series_objetivo'] ?? 3);
+        if ($series < 1 || $series > 20) {
+            responderJSON(["error" => "Las series objetivo deben estar entre 1 y 20"], 400);
+        }
 
-        // Verifica que la rutina pertenezca al usuario autenticado
+        // Verifica que la rutina y el ejercicio pertenezcan al usuario autenticado
         $check = $pdo->prepare("SELECT id FROM rutinas WHERE id = ? AND usuario_id = ?");
         $check->execute([$rutinaId, $usuario['id']]);
         if (!$check->fetch()) {
             responderJSON(["error" => "Rutina no encontrada o sin permiso"], 403);
         }
 
+        if ($ejercicioId <= 0 || !verificarEjerciciosPropios($pdo, $usuario['id'], [$ejercicioId])) {
+            responderJSON(["error" => "Ejercicio no encontrado o sin permiso"], 403);
+        }
+
+        $stmtOrden = $pdo->prepare("SELECT COALESCE(MAX(orden), 0) + 1 FROM rutina_ejercicios WHERE rutina_id = ?");
+        $stmtOrden->execute([$rutinaId]);
+        $siguienteOrden = (int)$stmtOrden->fetchColumn();
+
         $stmt = $pdo->prepare("
-            INSERT INTO rutina_ejercicios (rutina_id, ejercicio_id, series_objetivo, descanso_segundos)
-            VALUES (?, ?, ?, 120)
+            INSERT INTO rutina_ejercicios (rutina_id, ejercicio_id, series_objetivo, descanso_segundos, orden)
+            VALUES (?, ?, ?, 120, ?)
             RETURNING id
         ");
-        $stmt->execute([$rutinaId, $ejercicioId, $series]);
+        $stmt->execute([$rutinaId, $ejercicioId, $series, $siguienteOrden]);
         responderJSON(["mensaje" => "Ejercicio asignado a la rutina"], 201);
+    }
+
+    if ($accion === 'actualizar_rutina') {
+        $rutinaId = (int)($input['rutina_id'] ?? 0);
+        $nombre = trim((string)($input['nombre'] ?? ''));
+        $ejerciciosIn = $input['ejercicios'] ?? [];
+
+        if ($rutinaId <= 0 || $nombre === '') {
+            responderJSON(["error" => "Datos de rutina inválidos"], 400);
+        }
+        $nombre = function_exists('mb_substr') ? mb_substr($nombre, 0, 100, 'UTF-8') : substr($nombre, 0, 100);
+
+        if (!is_array($ejerciciosIn)) {
+            responderJSON(["error" => "Lista de ejercicios no válida"], 400);
+        }
+
+        $checkRut = $pdo->prepare("SELECT id, dia_semana FROM rutinas WHERE id = ? AND usuario_id = ?");
+        $checkRut->execute([$rutinaId, $usuario['id']]);
+        $rutActual = $checkRut->fetch();
+        if (!$rutActual) {
+            responderJSON(["error" => "Rutina no encontrada o sin permiso"], 403);
+        }
+
+        $diaSemana = $rutActual['dia_semana'];
+        if (array_key_exists('dia_semana', $input) && $input['dia_semana'] !== null && $input['dia_semana'] !== '') {
+            if (!is_numeric($input['dia_semana'])) {
+                responderJSON(["error" => "Día de semana no válido"], 400);
+            }
+            $diaNum = (int)$input['dia_semana'];
+            if ($diaNum < 1 || $diaNum > 7) {
+                responderJSON(["error" => "El día de semana debe estar entre 1 y 7"], 400);
+            }
+            $diaSemana = $diaNum;
+        }
+
+        $ejerciciosOrdenados = $ejerciciosIn;
+        usort($ejerciciosOrdenados, static function ($a, $b) {
+            $ordA = is_array($a) && isset($a['orden']) && is_numeric($a['orden']) ? (int)$a['orden'] : PHP_INT_MAX;
+            $ordB = is_array($b) && isset($b['orden']) && is_numeric($b['orden']) ? (int)$b['orden'] : PHP_INT_MAX;
+            return $ordA <=> $ordB;
+        });
+
+        $itemsLimpios = [];
+        $idsEjercicios = [];
+        $ordenSeq = 1;
+        foreach ($ejerciciosOrdenados as $item) {
+            if (!is_array($item)) {
+                responderJSON(["error" => "Elemento de ejercicio no válido"], 400);
+            }
+            $ejId = (isset($item['ejercicio_id']) && is_numeric($item['ejercicio_id'])) ? (int)$item['ejercicio_id'] : 0;
+            $series = (isset($item['series_objetivo']) && is_numeric($item['series_objetivo'])) ? (int)$item['series_objetivo'] : 3;
+            if ($ejId <= 0) {
+                responderJSON(["error" => "ID de ejercicio inválido en la rutina"], 400);
+            }
+            if ($series < 1 || $series > 20) {
+                responderJSON(["error" => "Series objetivo fuera de rango (1-20)"], 400);
+            }
+
+            $repsObj = null;
+            if (array_key_exists('repeticiones_objetivo', $item) && $item['repeticiones_objetivo'] !== null && $item['repeticiones_objetivo'] !== '') {
+                if (!is_numeric($item['repeticiones_objetivo'])) {
+                    responderJSON(["error" => "Repeticiones objetivo inválidas"], 400);
+                }
+                $repsVal = (int)$item['repeticiones_objetivo'];
+                if ($repsVal < 1 || $repsVal > 500) {
+                    responderJSON(["error" => "Repeticiones objetivo fuera de rango (1-500)"], 400);
+                }
+                $repsObj = $repsVal;
+            }
+
+            $idsEjercicios[] = $ejId;
+            $itemsLimpios[] = [
+                'ejercicio_id' => $ejId,
+                'series_objetivo' => $series,
+                'repeticiones_objetivo' => $repsObj,
+                'orden' => $ordenSeq++
+            ];
+        }
+
+        if (!verificarEjerciciosPropios($pdo, $usuario['id'], $idsEjercicios)) {
+            responderJSON(["error" => "Uno o más ejercicios no te pertenecen o no existen"], 403);
+        }
+
+        $conRepsObj = tieneColumnaRepeticionesObjetivo($pdo);
+
+        try {
+            $pdo->beginTransaction();
+
+            $stmtUpdRut = $pdo->prepare("UPDATE rutinas SET nombre = ?, dia_semana = ? WHERE id = ? AND usuario_id = ?");
+            $stmtUpdRut->execute([$nombre, $diaSemana, $rutinaId, $usuario['id']]);
+
+            $stmtDelEj = $pdo->prepare("DELETE FROM rutina_ejercicios WHERE rutina_id = ?");
+            $stmtDelEj->execute([$rutinaId]);
+
+            if ($conRepsObj) {
+                $stmtInsEj = $pdo->prepare("
+                    INSERT INTO rutina_ejercicios (rutina_id, ejercicio_id, series_objetivo, repeticiones_objetivo, descanso_segundos, orden)
+                    VALUES (?, ?, ?, ?, 120, ?)
+                ");
+                foreach ($itemsLimpios as $it) {
+                    $stmtInsEj->execute([$rutinaId, $it['ejercicio_id'], $it['series_objetivo'], $it['repeticiones_objetivo'], $it['orden']]);
+                }
+            } else {
+                $stmtInsEj = $pdo->prepare("
+                    INSERT INTO rutina_ejercicios (rutina_id, ejercicio_id, series_objetivo, descanso_segundos, orden)
+                    VALUES (?, ?, ?, 120, ?)
+                ");
+                foreach ($itemsLimpios as $it) {
+                    $stmtInsEj->execute([$rutinaId, $it['ejercicio_id'], $it['series_objetivo'], $it['orden']]);
+                }
+            }
+
+            $pdo->commit();
+            responderJSON([
+                "mensaje" => "Rutina actualizada",
+                "id" => $rutinaId,
+                "nombre" => $nombre,
+                "dia_semana" => (int)$diaSemana
+            ]);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log("Error en actualizar_rutina: " . $e->getMessage());
+            responderJSON(["error" => "No se pudo actualizar la rutina"], 500);
+        }
     }
 
     if ($accion === 'eliminar_rutina') {

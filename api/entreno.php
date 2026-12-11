@@ -103,6 +103,72 @@ if ($metodo === 'POST') {
         $duracionSec = max(0, (int)$input['duracion_sec']);
     }
 
+    $seriesLimpias = [];
+    foreach ($series as $s) {
+        if (!is_array($s)) {
+            responderJSON(["error" => "Formato de serie no válido"], 400);
+        }
+
+        $ejercicioId = (isset($s['ejercicio_id']) && is_numeric($s['ejercicio_id'])) ? (int)$s['ejercicio_id'] : 0;
+        $numSerie = (isset($s['numero_serie']) && is_numeric($s['numero_serie'])) ? (int)$s['numero_serie'] : 1;
+        $pesoRaw = $s['peso'] ?? null;
+        $repsRaw = $s['repeticiones'] ?? null;
+
+        if ($ejercicioId <= 0) {
+            responderJSON(["error" => "Ejercicio no válido en la sesión"], 400);
+        }
+        if ($numSerie < 1 || $numSerie > 100) {
+            responderJSON(["error" => "Número de serie fuera de rango (1-100)"], 400);
+        }
+        if (!is_numeric($pesoRaw)) {
+            responderJSON(["error" => "Peso no válido"], 400);
+        }
+        $peso = (float)$pesoRaw;
+        if ($peso < 0 || $peso > 1500) {
+            responderJSON(["error" => "Peso fuera de rango permitido (0-1500 kg)"], 400);
+        }
+        if (!is_numeric($repsRaw)) {
+            responderJSON(["error" => "Repeticiones no válidas"], 400);
+        }
+        $reps = (int)$repsRaw;
+        if ($reps < 1 || $reps > 500) {
+            responderJSON(["error" => "Repeticiones fuera de rango permitido (1-500)"], 400);
+        }
+
+        $rir = null;
+        if (array_key_exists('rir', $s) && $s['rir'] !== null && $s['rir'] !== '') {
+            if (!is_numeric($s['rir'])) {
+                responderJSON(["error" => "RIR debe ser numérico"], 400);
+            }
+            $rirVal = (int)$s['rir'];
+            if ($rirVal < 0 || $rirVal > 10) {
+                responderJSON(["error" => "RIR fuera de rango permitido (0-10)"], 400);
+            }
+            $rir = $rirVal;
+        }
+
+        $seriesLimpias[] = [
+            'ejercicio_id' => $ejercicioId,
+            'numero_serie' => $numSerie,
+            'peso' => $peso,
+            'repeticiones' => $reps,
+            'rir' => $rir
+        ];
+    }
+
+    $idsUnicos = array_values(array_unique(array_column($seriesLimpias, 'ejercicio_id')));
+    if (empty($idsUnicos)) {
+        responderJSON(["error" => "No hay series válidas para guardar"], 400);
+    }
+
+    $placeholders = implode(',', array_fill(0, count($idsUnicos), '?'));
+    $stmtCheckEj = $pdo->prepare("SELECT id FROM ejercicios WHERE usuario_id = ? AND id IN ($placeholders)");
+    $stmtCheckEj->execute(array_merge([$usuario['id']], $idsUnicos));
+    $idsPropios = $stmtCheckEj->fetchAll(PDO::FETCH_COLUMN);
+    if (count($idsPropios) !== count($idsUnicos)) {
+        responderJSON(["error" => "Uno o más ejercicios no te pertenecen o no existen"], 403);
+    }
+
     try {
         $pdo->beginTransaction();
 
@@ -116,33 +182,26 @@ if ($metodo === 'POST') {
         ");
 
         $guardadas = 0;
-        foreach ($series as $s) {
-            $ejercicioId = (int)($s['ejercicio_id'] ?? 0);
-            $numSerie = (int)($s['numero_serie'] ?? 1);
-            $peso = (float)($s['peso'] ?? 0);
-            $reps = (int)($s['repeticiones'] ?? 0);
-            $rir = (int)($s['rir'] ?? 0);
-
-            if ($ejercicioId > 0 && $reps > 0) {
-                $stmtInsert->execute([
-                    $usuario['id'],
-                    $ejercicioId,
-                    $numSerie,
-                    $peso,
-                    $reps,
-                    $rir,
-                    $sesionId,
-                    $rutinaNombre,
-                    $duracionSec
-                ]);
-                $guardadas++;
-            }
+        foreach ($seriesLimpias as $s) {
+            $stmtInsert->execute([
+                $usuario['id'],
+                $s['ejercicio_id'],
+                $s['numero_serie'],
+                $s['peso'],
+                $s['repeticiones'],
+                $s['rir'],
+                $sesionId,
+                $rutinaNombre,
+                $duracionSec
+            ]);
+            $guardadas++;
         }
 
         $pdo->commit();
         responderJSON(["mensaje" => "Se guardaron $guardadas series en tu historial"]);
     } catch (PDOException $e) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log("Error al guardar entrenamiento: " . $e->getMessage());
         responderJSON(["error" => "Error al guardar el entrenamiento en NeonDB"], 500);
     }
 }

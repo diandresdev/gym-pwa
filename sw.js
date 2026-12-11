@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v3.6-prod'; // Fix Intent TikTok sin beforeunload + búsquedas snssdk1233
+const CACHE_NAME = 'gym-track-v3.7-prod'; // Hardening v4: storage seguro, errores/propiedad/transacción PHP y SW estricto
 const ASSETS = [
   '/',
   '/index.html',
@@ -9,6 +9,12 @@ const ASSETS = [
   '/css/components.css',
   '/css/variables.css',
   '/js/main.js',
+  '/js/core/api.js',
+  '/js/core/state.js',
+  '/js/core/storage.js',
+  '/js/core/utils.js',
+  '/js/modules/auth.js',
+  '/js/modules/compartir.js',
   '/js/modules/entreno-ui.js',
   '/js/modules/entreno.js',
   '/js/modules/progreso.js',
@@ -36,10 +42,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// 3. Estrategia: Network First (Red primero, Caché de respaldo)
+// 3. Estrategia: Network First (Red primero, Caché de respaldo) solo para GET de mismo origen
 self.addEventListener('fetch', (event) => {
-  // Ignorar peticiones a la API (PHP) para que siempre sean en vivo
-  if (event.request.url.includes('/api/')) return;
+  if (event.request.method !== 'GET') return;
+
+  let reqUrl;
+  try {
+    reqUrl = new URL(event.request.url);
+  } catch {
+    return;
+  }
+
+  if (reqUrl.origin !== self.location.origin) return;
+  if (reqUrl.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(event.request)

@@ -189,6 +189,10 @@ if ($metodo === 'GET') {
     responderJSON(["error" => "Acción no válida"], 400);
 }
 
+if ($metodo !== 'POST') {
+    responderJSON(["error" => "Método no permitido"], 405);
+}
+
 $input = leerBodyJSON();
 $accion = $input['accion'] ?? '';
 
@@ -266,7 +270,11 @@ if ($accion === 'registro') {
             "usuario" => formatearUsuarioRespuesta($usuario, $cols, true)
         ], 201);
     } catch (PDOException $e) {
-        responderJSON(["error" => "Ese correo ya está registrado"], 409);
+        if ((string)$e->getCode() === '23505') {
+            responderJSON(["error" => "Ese correo ya está registrado"], 409);
+        }
+        error_log("Error en registro (auth.php): " . $e->getMessage());
+        responderJSON(["error" => "Error interno al registrar la cuenta"], 500);
     }
 }
 

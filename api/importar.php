@@ -33,7 +33,8 @@ if (is_array($input) && ($input['accion'] ?? '') === 'limpiar_todo') {
         responderJSON(["exito" => true, "mensaje" => "Se han borrado todos los ejercicios y rutinas correctamente."]);
     } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        responderJSON(["error" => "Error al limpiar datos: " . $e->getMessage()], 500);
+        error_log("Error al limpiar datos en importar.php: " . $e->getMessage());
+        responderJSON(["error" => "Error interno al limpiar los datos."], 500);
     }
     exit;
 }
@@ -170,5 +171,6 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    responderJSON(["error" => "Error en base de datos: " . $e->getMessage()], 500);
+    error_log("Error en importar.php: " . $e->getMessage());
+    responderJSON(["error" => "Error interno al procesar la importación."], 500);
 }

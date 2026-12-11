@@ -19,7 +19,18 @@ export const Storage = {
 
   obtenerSesion() {
     const raw = localStorage.getItem(KEY_AUTH);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        localStorage.removeItem(KEY_AUTH);
+        return null;
+      }
+      return parsed;
+    } catch (_) {
+      localStorage.removeItem(KEY_AUTH);
+      return null;
+    }
   },
 
   borrarSesion() {
@@ -45,6 +56,10 @@ export const Storage = {
 
     try {
       const respaldo = JSON.parse(raw);
+      if (!respaldo || typeof respaldo !== 'object' || Array.isArray(respaldo)) {
+        localStorage.removeItem(clave);
+        return null;
+      }
       const inicioMs = Number(respaldo?.inicioMs);
       const fechaLima = respaldo?.fechaLima;
       const ahora = Date.now();

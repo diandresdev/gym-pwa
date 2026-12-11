@@ -929,38 +929,33 @@ async function guardarDraftRutina(content) {
 
   try {
     const targetId = AppState.obtenerTargetId();
-    const originales = draftEdicion.ejerciciosOriginales;
-    const actuales = draftEdicion.ejercicios;
+    const diaFinal = Number(draftEdicion.dia_semana) || null;
+    const ejerciciosPayload = draftEdicion.ejercicios.map((item, idx) => ({
+      ejercicio_id: Number(item.ejercicio_id),
+      series_objetivo: Number(item.series_objetivo) || 3,
+      repeticiones_objetivo: item.repeticiones_objetivo ?? null,
+      orden: idx + 1
+    }));
 
-    const cambioEjercicios = originales.length !== actuales.length || originales.some((orig, idx) => {
-      const act = actuales[idx];
-      return !act || Number(orig.ejercicio_id) !== Number(act.ejercicio_id) || Number(orig.series_objetivo) !== Number(act.series_objetivo);
+    await peticionAPI('rutinas.php', 'POST', {
+      accion: 'actualizar_rutina',
+      rutina_id: Number(draftEdicion.id),
+      nombre,
+      dia_semana: diaFinal,
+      ejercicios: ejerciciosPayload
     });
 
-    if (cambioEjercicios) {
-      for (const orig of originales) {
-        if (orig.asignacion_id) {
-          await peticionAPI('rutinas.php', 'POST', {
-            accion: 'quitar_ejercicio',
-            asignacion_id: orig.asignacion_id
-          });
-        }
-      }
-      for (const item of actuales) {
-        await peticionAPI('rutinas.php', 'POST', {
-          accion: 'asignar_ejercicio',
-          rutina_id: draftEdicion.id,
-          ejercicio_id: item.ejercicio_id,
-          series_objetivo: item.series_objetivo
-        });
-      }
-    }
-
-    const nombreAlias = nombre !== draftEdicion.nombreOriginal ? nombre : '';
     const descripcion = String(draftEdicion.descripcion || '').trim();
-    guardarMetaRutina(targetId, draftEdicion.id, { nombreAlias, descripcion });
+    guardarMetaRutina(targetId, draftEdicion.id, { nombreAlias: '', descripcion });
 
-    moverRutinaADia(draftEdicion.id, draftEdicion.dia_semana, { silencioso: true });
+    const movimientos = obtenerMovimientosSemana(targetId);
+    if (movimientos[String(draftEdicion.id)] !== undefined) {
+      delete movimientos[String(draftEdicion.id)];
+      guardarMovimientosSemana(targetId, movimientos);
+    }
+    if (diaFinal) {
+      diaSeleccionado = diaFinal;
+    }
 
     draftEdicion = null;
     closeSheet();
