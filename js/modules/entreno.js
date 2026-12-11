@@ -1,6 +1,7 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
 import { Storage } from '../core/storage.js';
+import { abrirEnlaceVideo } from '../core/utils.js';
 import {
   iniciarCronometro,
   detenerCronometro,
@@ -306,6 +307,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
           ejercicio_id: ej.ejercicio_id,
           nombre: ej.nombre,
           grupo_muscular: ej.grupo_muscular,
+          video_url: ej.video_url || null,
           nota: '',
           descanso_segundos: Number(ej.descanso_segundos) || 90,
           series: seriesArr
@@ -342,6 +344,7 @@ function agregarEjercicioEnSesion(ej) {
     ejercicio_id: ej.id,
     nombre: ej.nombre,
     grupo_muscular: ej.grupo_muscular || 'General',
+    video_url: ej.video_url || null,
     nota: '',
     descanso_segundos: obtenerPreferenciasTimer().descansoDefaultSec,
     series: seriesArr
@@ -597,6 +600,12 @@ function manejarEventosContenedorVivo() {
       estadoEntrenoVivo.collapsedCompleted[idx] = !estadoEntrenoVivo.collapsedCompleted[idx];
       guardarRespaldoLocal();
       renderizarSeriesEnVivo();
+      return;
+    }
+
+    const btnVideo = e.target.closest('[data-aw-video-url]');
+    if (btnVideo) {
+      abrirEnlaceVideo(btnVideo.dataset.awVideoUrl);
       return;
     }
 

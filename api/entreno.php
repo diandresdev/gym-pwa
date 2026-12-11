@@ -23,9 +23,20 @@ if ($metodo === 'GET') {
         responderJSON(["rutina" => null, "ejercicios" => []]);
     }
 
-    // Obtener los ejercicios asignados a esta rutina
+    // Obtener los ejercicios asignados a esta rutina (incluyendo video_url si existe en BD)
+    $stmtCol = $pdo->prepare("
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'ejercicios'
+          AND column_name = 'video_url'
+        LIMIT 1
+    ");
+    $stmtCol->execute();
+    $campoVideo = $stmtCol->fetchColumn() ? 'e.video_url' : 'NULL AS video_url';
+
     $stmtEj = $pdo->prepare("
-        SELECT re.ejercicio_id, e.nombre, e.grupo_muscular, 
+        SELECT re.ejercicio_id, e.nombre, e.grupo_muscular, {$campoVideo},
                re.series_objetivo, re.descanso_segundos
         FROM rutina_ejercicios re
         INNER JOIN ejercicios e ON e.id = re.ejercicio_id

@@ -152,7 +152,7 @@ function renderizarTarjetaEjercicio(ej, ejIdx, estado, soloLectura, esModoLista)
     `;
   }).join('');
 
-  const tiktokUrl = `https://www.tiktok.com/search?q=${encodeURIComponent(ej.nombre)}`;
+  const videoUrl = ej.video_url || `https://www.tiktok.com/search?q=${encodeURIComponent(ej.nombre)}`;
 
   return `
     <div class="card aw-exercise-card" id="aw-ex-card-${ejIdx}">
@@ -166,7 +166,7 @@ function renderizarTarjetaEjercicio(ej, ejIdx, estado, soloLectura, esModoLista)
           ${ej.nota ? `<p class="aw-ex-note">📝 ${escaparHTML(ej.nota)}</p>` : ''}
         </div>
         <div class="aw-ej-actions">
-          <a href="${escaparHTML(tiktokUrl)}" target="_blank" rel="noopener noreferrer" class="aw-tiktok-link" title="Ver técnica en TikTok">▶ Ver</a>
+          <button type="button" class="aw-tiktok-link" data-aw-video-url="${escaparHTML(videoUrl)}" title="Ver técnica en TikTok">▶ Ver</button>
           ${!soloLectura ? `<button type="button" class="aw-ex-dots-btn" data-aw-ex-options="${ejIdx}" aria-label="Opciones de ${escaparHTML(ej.nombre)}">•••</button>` : ''}
         </div>
       </div>

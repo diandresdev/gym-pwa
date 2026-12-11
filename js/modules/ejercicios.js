@@ -1,6 +1,6 @@
 import { peticionAPI } from '../core/api.js';
 import { AppState } from '../core/state.js';
-import { escaparHTML } from '../core/utils.js';
+import { escaparHTML, abrirEnlaceVideo } from '../core/utils.js';
 import { cargarRutinas } from './rutinas.js';
 import { openSheet, closeSheet, mostrarToast } from '../main.js';
 
@@ -261,7 +261,8 @@ async function abrirDetalleEjercicioSheet(ejId) {
   const targetId = AppState.obtenerTargetId();
 
   const renderSheet = (contenidoHistorial) => {
-    const tiktokUrl = `https://www.tiktok.com/search?q=${encodeURIComponent(ej.nombre)}`;
+    const videoUrl = ej.video_url || `https://www.tiktok.com/search?q=${encodeURIComponent(ej.nombre)}`;
+    const etiquetaVideo = ej.video_url ? '▶ Ver video guardado' : '▶ Ver videos en TikTok';
     openSheet(`
       <div class="ej-detail-head">
         <span class="badge">${escaparHTML(ej.grupo_muscular || 'General')}</span>
@@ -270,11 +271,16 @@ async function abrirDetalleEjercicioSheet(ejId) {
       </div>
       <div class="ej-detail-history">${contenidoHistorial}</div>
       <div class="ej-detail-actions">
-        <a href="${escaparHTML(tiktokUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">▶ Ver videos en TikTok</a>
+        <button type="button" class="btn btn-outline" id="ej-sheet-ver-video">${escaparHTML(etiquetaVideo)}</button>
         <button type="button" class="btn" id="ej-sheet-ver-grafica">📈 Ver gráfica de progreso</button>
+        ${!soloLectura ? `<button type="button" class="btn btn-outline" id="ej-sheet-editar">✏️ Editar ejercicio y enlace</button>` : ''}
         ${!soloLectura ? `<button type="button" class="btn btn-danger" id="ej-sheet-eliminar">Eliminar ejercicio</button>` : ''}
       </div>
     `, (content) => {
+      content.querySelector('#ej-sheet-ver-video')?.addEventListener('click', () => {
+        abrirEnlaceVideo(videoUrl);
+      });
+
       content.querySelector('#ej-sheet-ver-grafica')?.addEventListener('click', () => {
         const selectGrafico = document.getElementById('filtro-ejercicio-grafico');
         if (selectGrafico) {
@@ -284,6 +290,10 @@ async function abrirDetalleEjercicioSheet(ejId) {
         closeSheet();
         document.querySelector('.nav-item[data-sec="historial"]')?.click();
         document.getElementById('subtab-prog-btn')?.click();
+      });
+
+      content.querySelector('#ej-sheet-editar')?.addEventListener('click', () => {
+        abrirSheetEditarEjercicio(ej);
       });
 
       content.querySelector('#ej-sheet-eliminar')?.addEventListener('click', async () => {
@@ -329,6 +339,75 @@ async function abrirDetalleEjercicioSheet(ejId) {
   }
 }
 
+function abrirSheetEditarEjercicio(ej) {
+  if (AppState.esModoLectura() || !ej) return;
+  const grupos = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Brazo', 'General'];
+  const grupoActual = ej.grupo_muscular || 'General';
+  if (!grupos.includes(grupoActual)) grupos.unshift(grupoActual);
+
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Editar Ejercicio</h3>
+    <form id="sheet-form-editar-ej" class="gt-sheet-form">
+      <div class="gt-field">
+        <label class="muted" for="sheet-edit-ej-nombre">Nombre del ejercicio</label>
+        <input id="sheet-edit-ej-nombre" type="text" required maxlength="80" value="${escaparHTML(ej.nombre || '')}" />
+      </div>
+      <div class="gt-field">
+        <label class="muted" for="sheet-edit-ej-grupo">Grupo muscular</label>
+        <select id="sheet-edit-ej-grupo">
+          ${grupos.map(g => `<option value="${escaparHTML(g)}"${g === grupoActual ? ' selected' : ''}>${escaparHTML(g === 'Pierna' ? 'Pierna / Glúteo' : g)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="gt-field">
+        <label class="muted" for="sheet-edit-ej-video">Enlace de video TikTok / YouTube (opcional)</label>
+        <input id="sheet-edit-ej-video" type="url" maxlength="500" value="${escaparHTML(ej.video_url || '')}" placeholder="https://vm.tiktok.com/... (opcional)" />
+      </div>
+      <div class="gt-sheet-actions">
+        <button type="button" class="btn btn-outline" id="sheet-edit-ej-cancel">Cancelar</button>
+        <button type="submit" class="btn" id="sheet-edit-ej-save">Guardar cambios</button>
+      </div>
+    </form>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#sheet-edit-ej-cancel')?.addEventListener('click', closeSheet);
+    content.querySelector('#sheet-form-editar-ej')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btnSave = content.querySelector('#sheet-edit-ej-save');
+      const nombre = content.querySelector('#sheet-edit-ej-nombre')?.value.trim() || '';
+      const grupo = content.querySelector('#sheet-edit-ej-grupo')?.value || 'General';
+      const videoUrl = content.querySelector('#sheet-edit-ej-video')?.value.trim() || '';
+      if (!nombre) return;
+
+      if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.textContent = 'Guardando…';
+      }
+
+      try {
+        await peticionAPI('ejercicios.php', 'POST', {
+          accion: 'editar',
+          id: ej.id,
+          nombre,
+          grupo_muscular: grupo,
+          equipo: ej.equipo || 'Peso libre',
+          video_url: videoUrl
+        });
+        closeSheet();
+        mostrarToast('Ejercicio actualizado', 'success');
+        await cargarEjercicios();
+        await cargarRutinas();
+      } catch (err) {
+        if (btnSave) {
+          btnSave.disabled = false;
+          btnSave.textContent = 'Guardar cambios';
+        }
+        mostrarToast(err.message, 'error');
+      }
+    });
+  });
+}
+
 function abrirSheetNuevoEjercicio() {
   if (AppState.esModoLectura()) return;
 
@@ -349,9 +428,13 @@ function abrirSheetNuevoEjercicio() {
           <option value="Brazo">Brazo</option>
         </select>
       </div>
+      <div class="gt-field">
+        <label class="muted" for="sheet-ej-video">Enlace de video TikTok / YouTube (opcional)</label>
+        <input id="sheet-ej-video" type="url" maxlength="500" placeholder="https://vm.tiktok.com/... (opcional)" />
+      </div>
       <div class="gt-sheet-actions">
         <button type="button" class="btn btn-outline" id="sheet-ej-cancel">Cancelar</button>
-        <button type="submit" class="btn">Guardar</button>
+        <button type="submit" class="btn" id="sheet-ej-save">Guardar</button>
       </div>
     </form>
   `;
@@ -360,20 +443,32 @@ function abrirSheetNuevoEjercicio() {
     content.querySelector('#sheet-ej-cancel')?.addEventListener('click', closeSheet);
     content.querySelector('#sheet-form-nuevo-ej')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btnSave = content.querySelector('#sheet-ej-save');
       const nombre = content.querySelector('#sheet-ej-nombre')?.value.trim() || '';
       const grupo = content.querySelector('#sheet-ej-grupo')?.value || 'General';
+      const videoUrl = content.querySelector('#sheet-ej-video')?.value.trim() || '';
       if (!nombre) return;
+
+      if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.textContent = 'Guardando…';
+      }
 
       try {
         await peticionAPI('ejercicios.php', 'POST', {
           accion: 'crear',
           nombre,
-          grupo_muscular: grupo
+          grupo_muscular: grupo,
+          video_url: videoUrl
         });
         closeSheet();
         mostrarToast(`"${nombre}" añadido`, 'success');
         await cargarEjercicios();
       } catch (err) {
+        if (btnSave) {
+          btnSave.disabled = false;
+          btnSave.textContent = 'Guardar';
+        }
         mostrarToast(err.message, 'error');
       }
     });

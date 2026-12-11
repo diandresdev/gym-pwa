@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v3.4-prod'; // Nuevo logo PWA, splash/login img y botón nativo Instalar App
+const CACHE_NAME = 'gym-track-v3.5-prod'; // Resolución vm/vt.tiktok, Android Intent nativo y video_url en ejercicios
 const ASSETS = [
   '/',
   '/index.html',
