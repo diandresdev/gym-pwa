@@ -12,8 +12,24 @@ export function escaparHTML(valor) {
 }
 
 /**
+ * Dispara un Android Intent mediante un enlace temporal para delegar al SO
+ * sin provocar navegación directa ni disparar beforeunload en la PWA activa.
+ */
+function dispararIntentSinUnload(intentUrl) {
+  const enlace = document.createElement('a');
+  enlace.href = intentUrl;
+  enlace.rel = 'noopener noreferrer';
+  enlace.style.display = 'none';
+  document.body.appendChild(enlace);
+  enlace.click();
+  setTimeout(() => {
+    enlace.remove();
+  }, 0);
+}
+
+/**
  * Abre un enlace de video demostrativo priorizando apertura nativa:
- * - Android + TikTok: Intent explícito a com.zhiliaoapp.musically con fallback web.
+ * - Android + TikTok: Intent nativo para búsquedas (snssdk1233) o videos (https) sin unload.
  * - iOS Standalone: location.assign para activar Universal Links nativos.
  * - Resto de navegadores: nueva pestaña segura.
  */
@@ -39,8 +55,15 @@ export function abrirEnlaceVideo(url) {
 
   if (esAndroid && esTikTok) {
     const fallback = encodeURIComponent(parsed.href);
-    const intentUrl = `intent://${parsed.host}${parsed.pathname}${parsed.search}#Intent;scheme=https;package=com.zhiliaoapp.musically;S.browser_fallback_url=${fallback};end`;
-    window.location.href = intentUrl;
+    const queryBusqueda = /^\/search\/?$/i.test(parsed.pathname)
+      ? (parsed.searchParams.get('q') || '').trim()
+      : '';
+
+    const intentUrl = queryBusqueda
+      ? `intent://search/result/keyword?keyword=${encodeURIComponent(queryBusqueda)}#Intent;scheme=snssdk1233;package=com.zhiliaoapp.musically;S.browser_fallback_url=${fallback};end`
+      : `intent://${parsed.host}${parsed.pathname}${parsed.search}#Intent;scheme=https;package=com.zhiliaoapp.musically;S.browser_fallback_url=${fallback};end`;
+
+    dispararIntentSinUnload(intentUrl);
     return;
   }
 

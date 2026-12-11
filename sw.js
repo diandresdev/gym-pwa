@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v3.5-prod'; // Resolución vm/vt.tiktok, Android Intent nativo y video_url en ejercicios
+const CACHE_NAME = 'gym-track-v3.6-prod'; // Fix Intent TikTok sin beforeunload + búsquedas snssdk1233
 const ASSETS = [
   '/',
   '/index.html',
