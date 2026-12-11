@@ -601,15 +601,15 @@ async function abrirDetalleSesionSheet(sesionKey) {
     <div id="hist-detail-ex-list" class="hist-detail-list">
       ${renderEjercicios(csvDetalleCache.targetId === AppState.obtenerTargetId() ? csvDetalleCache.filas : null)}
     </div>
-    <div class="hist-detail-footer hist-detail-footer-col">
-      ${!soloLectura ? `<button type="button" class="btn" id="hist-sheet-repetir">▶ Repetir esta rutina</button>` : ''}
-      ${!soloLectura ? `<button type="button" class="btn btn-danger" id="hist-sheet-eliminar">Eliminar sesión del historial</button>` : ''}
-      <button type="button" class="btn btn-outline" id="hist-sheet-cerrar">Cerrar</button>
-    </div>
+    ${!soloLectura ? `
+      <div class="hist-detail-footer hist-detail-footer-col">
+        <button type="button" class="btn" id="hist-sheet-repetir">▶ Repetir esta rutina</button>
+        <button type="button" class="btn btn-danger" id="hist-sheet-eliminar">Eliminar sesión del historial</button>
+      </div>
+    ` : ''}
   `;
 
   openSheet(html, (content) => {
-    content.querySelector('#hist-sheet-cerrar')?.addEventListener('click', closeSheet);
     content.querySelector('#hist-sheet-repetir')?.addEventListener('click', async () => {
       if (AppState.esModoLectura()) return;
       const rutina = buscarRutinaParaRepetir(ses);

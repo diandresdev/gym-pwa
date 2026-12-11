@@ -4573,7 +4573,8 @@ select,
   .min-workout-dot,
   .timer-dot,
   .gt-sheet,
-  .gt-toast {
+  .gt-toast,
+  .gt-skel {
     animation: none !important;
   }
 
@@ -4622,4 +4623,286 @@ select,
   select {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* =========================================================
+   SPLASH INICIAL, SKELETONS Y CIERRE / CELEBRACIÓN ENTRENO
+   ========================================================= */
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.app-splash-logo {
+  width: 68px;
+  height: 68px;
+  margin: 0;
+  border-radius: 20px;
+}
+
+.app-splash-logo svg {
+  width: 36px;
+  height: 36px;
+}
+
+.app-splash-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+@keyframes gt-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.gt-skel {
+  display: inline-block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-alt) 25%,
+    var(--border) 50%,
+    var(--surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: gt-shimmer 1.35s ease-in-out infinite;
+}
+
+.gt-skel-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+}
+
+.gt-skel-day-lbl {
+  width: 24px;
+  height: 10px;
+}
+
+.gt-skel-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+}
+
+.gt-skel-sub {
+  width: 96px;
+  height: 12px;
+}
+
+.gt-skel-title {
+  width: 64%;
+  height: 24px;
+  margin-top: 2px;
+}
+
+.gt-skel-desc {
+  width: 48%;
+  height: 14px;
+}
+
+.gt-skel-card {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 24px;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 128px;
+}
+
+.gt-skel-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gt-skel-badge {
+  width: 44px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.gt-skel-title-sm {
+  width: 78%;
+  height: 18px;
+}
+
+.gt-skel-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.gt-skel-meta {
+  width: 54px;
+  height: 12px;
+}
+
+.gt-skel-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+}
+
+.aw-finish-head {
+  margin-bottom: 14px;
+}
+
+.aw-finish-stats-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 10px;
+  margin-bottom: 16px;
+  border-radius: 20px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+}
+
+.aw-finish-stat-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.aw-finish-stat-val {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-finish-stat-val.is-green {
+  color: var(--success);
+}
+
+.aw-finish-stat-val.is-neutral {
+  color: var(--text);
+}
+
+.aw-finish-stat-val.is-blue {
+  color: var(--accent);
+}
+
+.btn-finish-emerald {
+  background: #10b981;
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+}
+
+.btn-finish-emerald:hover,
+.btn-finish-emerald:active {
+  background: #059669;
+}
+
+.aw-finish-sub-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.aw-celebrate-wrap {
+  text-align: center;
+  padding-top: 4px;
+}
+
+.aw-celebrate-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  color: #10b981;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aw-celebrate-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.aw-celebrate-stats-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 12px;
+  margin: 16px 0;
+  border-radius: 20px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-subtle);
+}
+
+.aw-celebrate-stats-2 strong {
+  display: block;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-celebrate-prs {
+  text-align: left;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+}
+
+.aw-celebrate-prs-title {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--amber);
+  margin-bottom: 8px;
+}
+
+.aw-celebrate-pr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aw-celebrate-pr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.aw-celebrate-pr-row strong {
+  color: var(--amber);
+  font-weight: 800;
+  flex-shrink: 0;
 }

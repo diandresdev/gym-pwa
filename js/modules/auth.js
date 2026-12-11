@@ -73,6 +73,7 @@ function limpiarVistaYSalir(mensajeAuth = '') {
   AppState.perfilVistoId = null;
   perfilActualVisto = null;
 
+  document.getElementById('app-splash')?.classList.add('hidden');
   document.getElementById('app-view')?.classList.add('hidden');
   document.getElementById('nav-inferior')?.classList.add('hidden');
   document.getElementById('barra-entreno-minimizada')?.classList.add('hidden');

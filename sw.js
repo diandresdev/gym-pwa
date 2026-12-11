@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v3.1-prod'; // Eliminación de sesiones, Plus Jakarta Sans, nav 74px y ajuste 100dvh Entrenar
+const CACHE_NAME = 'gym-track-v3.2-prod'; // Splash, SWR + skeletons, sheets de cierre/celebración y limpieza Historial
 const ASSETS = [
   '/',
   '/index.html',

@@ -15,7 +15,9 @@ import {
   renderizarEntrenoUI,
   actualizarMetricasEntrenoUI,
   abrirSheetAnadirEjercicio,
-  abrirSheetOpcionesEjercicioEntreno
+  abrirSheetOpcionesEjercicioEntreno,
+  abrirSheetConfirmarTerminar,
+  abrirSheetCelebracionEntreno
 } from './entreno-ui.js';
 import { openSheet, closeSheet, mostrarToast } from '../main.js';
 
@@ -275,6 +277,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
     estadoEntrenoVivo = {
       sesionId: `ses_${ahoraMs}_${Math.random().toString(36).slice(2, 8)}`,
       rutinaNombre: datos.rutina.nombre,
+      diaBase: diaElegido,
       inicioMs: ahoraMs,
       viewMode: 'focus',
       currentExIdx: 0,
@@ -353,45 +356,140 @@ function agregarEjercicioEnSesion(ej) {
   mostrarToast(`+ ${ej.nombre}`, 'success');
 }
 
-async function finalizarYGuardarEntreno() {
-  if (!estadoEntrenoVivo) return;
+function calcularResumenEntrenoVivo() {
+  if (!estadoEntrenoVivo) return null;
 
+  let hechas = 0;
+  let pendientes = 0;
+  let volumenKg = 0;
   const seriesParaEnviar = [];
+  const porEjercicio = [];
+
   estadoEntrenoVivo.ejercicios.forEach(ej => {
+    let ejMaxPeso = -1;
+    let ejMax1RM = -1;
+
     ej.series.forEach(s => {
       if (s.completada && esSerieValida(s)) {
+        hechas++;
+        const peso = Number(s.peso);
+        const reps = Number(s.repeticiones);
+        volumenKg += peso * reps;
+
         const rirFinal = s.rir !== '' && s.rir !== undefined && s.rir !== null
           ? Number(s.rir)
           : (Number(s.rir_anterior) || 0);
+
         seriesParaEnviar.push({
           ejercicio_id: ej.ejercicio_id,
           numero_serie: s.numero_serie,
-          peso: Number(s.peso),
-          repeticiones: Number(s.repeticiones),
+          peso,
+          repeticiones: reps,
           rir: Math.max(0, Math.min(10, rirFinal))
         });
+
+        const e1rm = peso * (1 + reps / 30);
+        if (peso > ejMaxPeso) ejMaxPeso = peso;
+        if (e1rm > ejMax1RM) ejMax1RM = e1rm;
+      } else {
+        pendientes++;
       }
     });
+
+    if (ejMaxPeso >= 0) {
+      porEjercicio.push({
+        nombre: ej.nombre,
+        maxPeso: ejMaxPeso,
+        max1RM: ejMax1RM
+      });
+    }
   });
 
-  if (!seriesParaEnviar.length) {
+  const duracionMs = estadoEntrenoVivo.inicioMs
+    ? Math.max(0, Date.now() - estadoEntrenoVivo.inicioMs)
+    : 0;
+
+  return {
+    rutinaNombre: estadoEntrenoVivo.rutinaNombre || 'Entrenamiento',
+    diaBase: estadoEntrenoVivo.diaBase ?? null,
+    duracionMs,
+    duracionSeg: Math.round(duracionMs / 1000),
+    duracionTexto: formatearDuracion(duracionMs),
+    hechas,
+    pendientes,
+    volumenKg,
+    seriesParaEnviar,
+    porEjercicio
+  };
+}
+
+async function detectarNuevosPRs(porEjercicio) {
+  if (!porEjercicio.length) return [];
+  try {
+    const targetId = AppState.obtenerTargetId();
+    const filasCsv = await peticionAPI(`progreso.php?accion=csv&usuario_id=${targetId}`);
+    if (!Array.isArray(filasCsv) || !filasCsv.length) return [];
+
+    const prevMap = {};
+    filasCsv.forEach(row => {
+      const clave = String(row.ejercicio || '').trim().toLowerCase();
+      if (!clave) return;
+      const peso = Number(row.peso) || 0;
+      const reps = Number(row.repeticiones) || 0;
+      const e1rm = peso * (1 + reps / 30);
+      if (!prevMap[clave]) {
+        prevMap[clave] = { maxPeso: peso, max1RM: e1rm };
+      } else {
+        if (peso > prevMap[clave].maxPeso) prevMap[clave].maxPeso = peso;
+        if (e1rm > prevMap[clave].max1RM) prevMap[clave].max1RM = e1rm;
+      }
+    });
+
+    const prs = [];
+    const vistos = new Set();
+    porEjercicio.forEach(ej => {
+      const clave = String(ej.nombre || '').trim().toLowerCase();
+      if (!clave || vistos.has(clave)) return;
+      const prev = prevMap[clave];
+      if (!prev || (prev.maxPeso <= 0 && prev.max1RM <= 0)) return;
+      if (ej.maxPeso > prev.maxPeso || ej.max1RM > prev.max1RM + 0.05) {
+        vistos.add(clave);
+        prs.push({ nombre: ej.nombre, peso: ej.maxPeso });
+      }
+    });
+    return prs;
+  } catch {
+    return [];
+  }
+}
+
+async function ejecutarGuardadoEntreno(btnGuardar = null) {
+  if (!estadoEntrenoVivo) return;
+
+  const resumen = calcularResumenEntrenoVivo();
+  if (!resumen || !resumen.seriesParaEnviar.length) {
     mostrarToast('Completa peso, reps y marca al menos una serie con ✓.', 'error');
     return;
   }
 
+  if (btnGuardar) {
+    btnGuardar.disabled = true;
+    btnGuardar.textContent = 'Guardando…';
+  }
+
   try {
-    const duracionSec = estadoEntrenoVivo.inicioMs
-      ? Math.max(0, Math.round((Date.now() - estadoEntrenoVivo.inicioMs) / 1000))
-      : null;
     const sesionId = estadoEntrenoVivo.sesionId
       || `ses_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    const res = await peticionAPI('entreno.php', 'POST', {
+    const prs = await detectarNuevosPRs(resumen.porEjercicio);
+
+    await peticionAPI('entreno.php', 'POST', {
       sesion_id: sesionId,
-      rutina_nombre: estadoEntrenoVivo.rutinaNombre || 'Entrenamiento',
-      duracion_sec: duracionSec,
-      series: seriesParaEnviar
+      rutina_nombre: resumen.rutinaNombre,
+      duracion_sec: resumen.duracionSeg,
+      series: resumen.seriesParaEnviar
     });
+
     Storage.limpiarEntrenoTemporal(AppState.usuario.id);
     estadoEntrenoVivo = null;
     sesionMinimizada = false;
@@ -401,11 +499,45 @@ async function finalizarYGuardarEntreno() {
 
     document.getElementById('contenedor-series-vivo').innerHTML = '';
     actualizarInterfazEstado(false);
-    mostrarToast(res.mensaje || '¡Entrenamiento guardado!', 'success');
-    window.dispatchEvent(new CustomEvent('gym:entreno-guardado'));
+    closeSheet();
+
+    window.dispatchEvent(new CustomEvent('gym:entreno-guardado', {
+      detail: {
+        rutinaNombre: resumen.rutinaNombre,
+        diaBase: resumen.diaBase
+      }
+    }));
+
+    abrirSheetCelebracionEntreno({
+      rutinaNombre: resumen.rutinaNombre,
+      seriesHechas: resumen.seriesParaEnviar.length,
+      duracionTexto: resumen.duracionTexto,
+      volumenKg: resumen.volumenKg,
+      prs
+    });
   } catch (err) {
+    if (btnGuardar) {
+      btnGuardar.disabled = false;
+      btnGuardar.textContent = 'Guardar entrenamiento';
+    }
     mostrarToast(`${err.message} — Tus series siguen a salvo en el teléfono.`, 'error');
   }
+}
+
+function finalizarYGuardarEntreno() {
+  if (!estadoEntrenoVivo) return;
+  const resumen = calcularResumenEntrenoVivo();
+  if (!resumen) return;
+
+  abrirSheetConfirmarTerminar({
+    rutinaNombre: resumen.rutinaNombre,
+    duracionTexto: resumen.duracionTexto,
+    hechas: resumen.hechas,
+    pendientes: resumen.pendientes,
+    volumenKg: resumen.volumenKg,
+    onGuardar: (btn) => ejecutarGuardadoEntreno(btn),
+    onDescartar: () => cancelarEntrenoActivo()
+  });
 }
 
 function manejarEventosContenedorVivo() {

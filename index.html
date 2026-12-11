@@ -13,9 +13,19 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 </head>
 <body>
+  <!-- SPLASH INICIAL -->
+  <div id="app-splash" class="app-splash" aria-hidden="true">
+    <div class="auth-logo-box app-splash-logo">
+      <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+      </svg>
+    </div>
+    <p class="app-splash-title">GymTrack</p>
+  </div>
+
   <div class="container">
     <!-- VISTA DE ACCESO -->
-    <div id="auth-view">
+    <div id="auth-view" class="hidden">
       <div class="auth-brand">
         <div class="auth-logo-box" aria-hidden="true">
           <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -99,17 +109,25 @@
         <!-- Tarjeta de inicio / Semana Flexible -->
         <div id="tarjeta-inicio-entreno" class="week-wrap-block">
           <div class="card week-strip-card">
-            <div id="tira-semana" class="week-strip" role="tablist" aria-label="Días de la semana"></div>
+            <div id="tira-semana" class="week-strip" role="tablist" aria-label="Días de la semana">
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+            </div>
           </div>
 
           <div id="dia-seleccionado-detalle" class="selected-day-card">
             <div class="selected-day-top">
-              <div>
-                <p id="dia-seleccionado-sub" class="selected-day-sub"></p>
-                <h3 id="titulo-entreno-hoy">Entrenamiento de Hoy</h3>
-                <p id="subtitulo-entreno-hoy" class="muted selected-day-desc">Selecciona el día o inicia tu rutina programada</p>
+              <div style="flex: 1; min-width: 0;">
+                <p id="dia-seleccionado-sub" class="selected-day-sub"><span class="gt-skel gt-skel-sub"></span></p>
+                <h3 id="titulo-entreno-hoy"><span class="gt-skel gt-skel-title"></span></h3>
+                <p id="subtitulo-entreno-hoy" class="muted selected-day-desc"><span class="gt-skel gt-skel-desc"></span></p>
               </div>
-              <button type="button" id="btn-dia-opciones" class="routine-dots-circle" aria-label="Opciones de rutina">•••</button>
+              <button type="button" id="btn-dia-opciones" class="routine-dots-circle hidden" aria-label="Opciones de rutina">•••</button>
             </div>
 
             <button type="button" id="btn-iniciar-entreno" class="btn">▶ Empezar ahora</button>
@@ -123,7 +141,28 @@
             <span class="muted rutinas-hint">Toca ▶ para iniciar</span>
           </div>
 
-          <div id="lista-rutinas" class="rutinas-lista rutinas-grid-2x2"></div>
+          <div id="lista-rutinas" class="rutinas-lista rutinas-grid-2x2">
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+          </div>
         </div>
       </section>
 

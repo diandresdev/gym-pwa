@@ -363,3 +363,108 @@ export function abrirSheetOpcionesEjercicioEntreno({ ejercicio, puedeQuitar, onG
     });
   });
 }
+
+export function abrirSheetConfirmarTerminar({
+  rutinaNombre,
+  duracionTexto,
+  hechas,
+  pendientes,
+  volumenKg,
+  onGuardar,
+  onSeguir,
+  onDescartar
+}) {
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">¿Terminar entrenamiento?</h3>
+    <p class="muted aw-finish-head">${escaparHTML(rutinaNombre)} • ${escaparHTML(duracionTexto)}</p>
+    <div class="aw-finish-stats-3">
+      <div>
+        <span class="aw-finish-stat-label">HECHAS</span>
+        <strong class="aw-finish-stat-val is-green">${escaparHTML(hechas)}</strong>
+      </div>
+      <div>
+        <span class="aw-finish-stat-label">PENDIENTES</span>
+        <strong class="aw-finish-stat-val is-neutral">${escaparHTML(pendientes)}</strong>
+      </div>
+      <div>
+        <span class="aw-finish-stat-label">VOLUMEN</span>
+        <strong class="aw-finish-stat-val is-blue">${Math.round(volumenKg).toLocaleString('es-PE')} kg</strong>
+      </div>
+    </div>
+    <button type="button" class="btn btn-finish-emerald" id="aw-finish-save-btn">Guardar entrenamiento</button>
+    <div class="aw-finish-sub-actions">
+      <button type="button" class="btn btn-outline" id="aw-finish-continue-btn">Seguir entrenando</button>
+      <button type="button" class="btn btn-danger" id="aw-finish-discard-btn">Descartar sesión</button>
+    </div>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#aw-finish-save-btn')?.addEventListener('click', (e) => {
+      onGuardar?.(e.currentTarget);
+    });
+    content.querySelector('#aw-finish-continue-btn')?.addEventListener('click', () => {
+      closeSheet();
+      onSeguir?.();
+    });
+    content.querySelector('#aw-finish-discard-btn')?.addEventListener('click', () => {
+      closeSheet();
+      onDescartar?.();
+    });
+  });
+}
+
+export function abrirSheetCelebracionEntreno({
+  rutinaNombre,
+  seriesHechas,
+  duracionTexto,
+  volumenKg,
+  prs = [],
+  onContinuar
+}) {
+  const tienePrs = Array.isArray(prs) && prs.length > 0;
+  const html = `
+    <div class="aw-celebrate-wrap">
+      <div class="aw-celebrate-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+        </svg>
+      </div>
+      <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-bottom: 4px;">¡Entrenamiento guardado!</h3>
+      <p class="muted">${escaparHTML(rutinaNombre)} • ${escaparHTML(seriesHechas)} ${seriesHechas === 1 ? 'serie' : 'series'}</p>
+
+      <div class="aw-celebrate-stats-2">
+        <div>
+          <span class="aw-finish-stat-label">DURACIÓN</span>
+          <strong>${escaparHTML(duracionTexto)}</strong>
+        </div>
+        <div>
+          <span class="aw-finish-stat-label">VOLUMEN</span>
+          <strong class="is-green">${Math.round(volumenKg).toLocaleString('es-PE')} kg</strong>
+        </div>
+      </div>
+
+      ${tienePrs ? `
+        <div class="aw-celebrate-prs">
+          <div class="aw-celebrate-prs-title">🏆 Nuevos Récords Personales</div>
+          <div class="aw-celebrate-pr-list">
+            ${prs.map(pr => `
+              <div class="aw-celebrate-pr-row">
+                <span>${escaparHTML(pr.nombre)}</span>
+                <strong>${escaparHTML(pr.peso)} kg</strong>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <button type="button" class="btn" id="aw-celebrate-continue-btn">Continuar</button>
+    </div>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#aw-celebrate-continue-btn')?.addEventListener('click', () => {
+      closeSheet();
+      onContinuar?.();
+    });
+  });
+}

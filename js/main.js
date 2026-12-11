@@ -1,8 +1,9 @@
 import { AppState } from './core/state.js';
 import { Storage } from './core/storage.js';
+import { peticionAPI } from './core/api.js';
 import { initAuth, aplicarTema, cargarPerfilV2, manejarSesionExpirada } from './modules/auth.js';
 import { initEjercicios, cargarEjercicios } from './modules/ejercicios.js';
-import { initRutinas, cargarRutinas } from './modules/rutinas.js';
+import { initRutinas, cargarRutinas, hidratarRutinasDesdeCache } from './modules/rutinas.js';
 import { initTimer, establecerPreferenciasTimer, obtenerPreferenciasTimer } from './modules/timer.js';
 import { initEntreno, verificarEntrenoPendiente, hayEntrenoActivo } from './modules/entreno.js';
 import { initProgreso, actualizarGrafico } from './modules/progreso.js';
@@ -264,6 +265,10 @@ export async function recargarDatosApp() {
   renderizarPanelDesarrollador();
 }
 
+function ocultarSplash() {
+  document.getElementById('app-splash')?.classList.add('hidden');
+}
+
 async function mostrarPantallaPrincipal() {
   document.getElementById('auth-view').classList.add('hidden');
   document.getElementById('app-view').classList.remove('hidden');
@@ -277,12 +282,14 @@ async function mostrarPantallaPrincipal() {
   });
 
   activarSeccion('entrenar');
+  hidratarRutinasDesdeCache(AppState.obtenerTargetId());
+  ocultarSplash();
   asegurarSentinelHistorial();
   await recargarDatosApp();
 }
 
 // Inicialización de la App
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   configurarBottomSheet();
   configurarNavegacion();
   configurarProteccionNavegacion();
@@ -304,6 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('gym:sesion-expirada', (e) => {
     closeSheet();
+    ocultarSplash();
     manejarSesionExpirada(e.detail?.mensaje);
   });
 
@@ -313,7 +321,27 @@ document.addEventListener('DOMContentLoaded', () => {
     AppState.usuario = sesionGuardada.usuario;
     AppState.perfilVistoId = sesionGuardada.usuario.id;
     aplicarTema(sesionGuardada.usuario.tema_oscuro);
-    mostrarPantallaPrincipal();
+
+    try {
+      const resPerfil = await peticionAPI('auth.php?accion=perfil');
+      if (resPerfil?.usuario) {
+        AppState.usuario = resPerfil.usuario;
+        Storage.guardarSesion(AppState.token, resPerfil.usuario);
+        aplicarTema(resPerfil.usuario.tema_oscuro);
+      }
+      await mostrarPantallaPrincipal();
+    } catch (_) {
+      // Si dio 401, el interceptor ya disparó gym:sesion-expirada y borró el token
+      if (!AppState.token) {
+        ocultarSplash();
+        return;
+      }
+      // Modo offline o error temporal: abrir con sesión guardada y caché local
+      await mostrarPantallaPrincipal();
+    }
+  } else {
+    document.getElementById('auth-view')?.classList.remove('hidden');
+    ocultarSplash();
   }
 });
 

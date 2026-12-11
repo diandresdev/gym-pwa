@@ -93,6 +93,35 @@ function claveSemanaFlexible(targetId) {
   return `gym_semana_flexible_${targetId}`;
 }
 
+function claveCacheRutinas(targetId) {
+  return `gym_cache_rutinas_${targetId}`;
+}
+
+function leerCacheRutinas(targetId) {
+  try {
+    const raw = localStorage.getItem(claveCacheRutinas(targetId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.rutinas)) return null;
+    return {
+      rutinas: parsed.rutinas,
+      hechasSemana: parsed.hechasSemana && typeof parsed.hechasSemana === 'object' ? parsed.hechasSemana : {}
+    };
+  } catch {
+    return null;
+  }
+}
+
+function guardarCacheRutinas(targetId, rutinas, hechasSemana) {
+  try {
+    localStorage.setItem(claveCacheRutinas(targetId), JSON.stringify({
+      rutinas: Array.isArray(rutinas) ? rutinas : [],
+      hechasSemana: hechasSemana && typeof hechasSemana === 'object' ? hechasSemana : {},
+      updatedAt: Date.now()
+    }));
+  } catch (_) {}
+}
+
 function claveMetaRutinas(targetId) {
   return `gym_rutinas_meta_${targetId}`;
 }
@@ -1026,18 +1055,90 @@ function restaurarHorarioBase() {
   mostrarToast('Horario base restaurado', 'info');
 }
 
+function pintarSkeletonsEntrenar() {
+  const tira = document.getElementById('tira-semana');
+  if (tira) {
+    tira.innerHTML = Array.from({ length: 7 }, () => `
+      <div class="gt-skel-day" aria-hidden="true">
+        <span class="gt-skel gt-skel-day-lbl"></span>
+        <span class="gt-skel gt-skel-ring"></span>
+      </div>
+    `).join('');
+  }
+
+  const cardDia = document.getElementById('dia-seleccionado-detalle');
+  const subEl = document.getElementById('dia-seleccionado-sub');
+  const tituloEl = document.getElementById('titulo-entreno-hoy');
+  const descEl = document.getElementById('subtitulo-entreno-hoy');
+  const btnOpciones = document.getElementById('btn-dia-opciones');
+
+  if (cardDia) {
+    cardDia.classList.remove('is-done', 'is-planned', 'is-rest', 'rutina-accent-blue', 'rutina-accent-indigo', 'rutina-accent-emerald', 'rutina-accent-amber', 'rutina-accent-violet');
+  }
+  if (subEl) subEl.innerHTML = '<span class="gt-skel gt-skel-sub"></span>';
+  if (tituloEl) tituloEl.innerHTML = '<span class="gt-skel gt-skel-title"></span>';
+  if (descEl) descEl.innerHTML = '<span class="gt-skel gt-skel-desc"></span>';
+  if (btnOpciones) btnOpciones.classList.add('hidden');
+
+  const contenedor = document.getElementById('lista-rutinas');
+  if (contenedor) {
+    contenedor.innerHTML = Array.from({ length: 4 }, () => `
+      <div class="gt-skel-card" aria-hidden="true">
+        <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+        <span class="gt-skel gt-skel-title-sm"></span>
+        <div class="gt-skel-card-foot">
+          <span class="gt-skel gt-skel-meta"></span>
+          <span class="gt-skel gt-skel-circle"></span>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+export function hidratarRutinasDesdeCache(targetIdOverride = null) {
+  const targetId = targetIdOverride ?? AppState.obtenerTargetId();
+  if (!targetId) return false;
+  const cache = leerCacheRutinas(targetId);
+  sincronizarBotonNuevaRutina(AppState.esModoLectura());
+
+  if (cache) {
+    rutinasCache = cache.rutinas;
+    rutinasHechasSemana = cache.hechasSemana;
+    renderizarSemanaFlexible();
+    renderizarListaRutinas();
+    return true;
+  }
+
+  pintarSkeletonsEntrenar();
+  return false;
+}
+
+export function marcarDiaEntrenadoInstantaneo(rutinaNombre, diaBase = null) {
+  const targetId = AppState.obtenerTargetId();
+  if (!targetId || !rutinasCache.length) return;
+
+  const normObjetivo = String(rutinaNombre || '').trim().toLowerCase();
+  const encontrada = rutinasCache.find(r => {
+    const nVis = obtenerNombreVisibleRutina(r, targetId).toLowerCase();
+    const nOrig = String(r.nombre || '').trim().toLowerCase();
+    return (normObjetivo && (nVis === normObjetivo || nOrig === normObjetivo))
+      || (diaBase !== null && diaBase !== undefined && Number(r.dia_semana) === Number(diaBase));
+  });
+
+  if (encontrada) {
+    rutinasHechasSemana[String(encontrada.id)] = true;
+    guardarCacheRutinas(targetId, rutinasCache, rutinasHechasSemana);
+    renderizarSemanaFlexible();
+    renderizarListaRutinas();
+  }
+}
+
 export async function cargarRutinas() {
   const targetId = AppState.obtenerTargetId();
   const soloLectura = AppState.esModoLectura();
   const contenedor = document.getElementById('lista-rutinas');
 
-  if (contenedor) {
-    contenedor.innerHTML = `
-      <div class="card rutinas-estado rutinas-estado-span">
-        <p class="muted">Cargando rutinas…</p>
-      </div>
-    `;
-  }
+  const habiaCache = hidratarRutinasDesdeCache(targetId);
 
   try {
     const rutinas = await peticionAPI(`rutinas.php?usuario_id=${targetId}`);
@@ -1045,11 +1146,15 @@ export async function cargarRutinas() {
 
     sincronizarBotonNuevaRutina(soloLectura);
     await cargarRutinasHechasSemana(targetId, rutinasCache);
+    guardarCacheRutinas(targetId, rutinasCache, rutinasHechasSemana);
     renderizarSemanaFlexible();
     renderizarListaRutinas();
   } catch (err) {
-    rutinasCache = [];
     sincronizarBotonNuevaRutina(soloLectura);
+    if (habiaCache) return;
+
+    rutinasCache = [];
+    rutinasHechasSemana = {};
     renderizarSemanaFlexible();
     if (contenedor) {
       contenedor.innerHTML = `
@@ -1098,8 +1203,11 @@ export function initRutinas() {
     }
   });
 
-  window.addEventListener('gym:entreno-guardado', () => {
+  window.addEventListener('gym:entreno-guardado', (e) => {
     ultimasMarcasCache = { targetId: null, mapa: null };
+    if (e?.detail?.rutinaNombre || e?.detail?.diaBase) {
+      marcarDiaEntrenadoInstantaneo(e.detail.rutinaNombre, e.detail.diaBase);
+    }
     cargarRutinas();
   });
 
