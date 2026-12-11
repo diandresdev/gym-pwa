@@ -9,19 +9,47 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html, body {
+  overscroll-behavior-y: none;
+}
+
 body {
-  background-color: var(--bg);
+  background-color: var(--bg-outer);
   color: var(--text);
-  min-height: 100vh;
-  padding-bottom: 104px;
-  line-height: 1.45;
+  font-size: 0.9375rem;
+  min-height: 100dvh;
+  line-height: 1.5;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .container {
-  max-width: 480px;
+  width: 100%;
+  max-width: 448px;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 20px 16px;
+  padding: 16px 20px calc(92px + env(safe-area-inset-bottom, 0px));
+  background-color: var(--bg);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+}
+
+.container:has(#auth-view:not(.hidden)) {
+  padding: 0;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
 }
 
 h1, h2, h3 {
@@ -40,7 +68,7 @@ h2 {
 }
 
 h3 {
-  font-size: 1.1rem;
+  font-size: 1.1875rem;
 }
 
 section:not(.hidden) {
@@ -50,7 +78,7 @@ section:not(.hidden) {
 @keyframes sectionFadeIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -60,11 +88,19 @@ section:not(.hidden) {
 
 .muted {
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 
 .hidden {
   display: none !important;
+}
+
+@media (max-width: 460px) {
+  .container {
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

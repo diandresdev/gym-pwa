@@ -2,24 +2,45 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b0d10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1115" />
   <title>Gym Track PWA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json" crossorigin="use-credentials" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 </head>
 <body>
-  <div class="container" style="padding-bottom: 95px;">
+  <!-- SPLASH INICIAL -->
+  <div id="app-splash" class="app-splash" aria-hidden="true">
+    <div class="auth-logo-box app-splash-logo">
+      <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+      </svg>
+    </div>
+    <p class="app-splash-title">GymTrack</p>
+  </div>
+
+  <div class="container">
     <!-- VISTA DE ACCESO -->
-    <div id="auth-view" class="card" style="margin-top: 36px;">
-      <h1 style="margin-bottom: 4px;">Gym Track</h1>
-      <p class="muted" style="margin-bottom: 18px;">Entrenamiento minimalista</p>
+    <div id="auth-view" class="hidden">
+      <div class="auth-brand">
+        <div class="auth-logo-box" aria-hidden="true">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+          </svg>
+        </div>
+        <h1 style="margin-bottom: 4px;">GymTrack</h1>
+        <p class="muted">Tu entrenamiento simple, rápido y ordenado</p>
+      </div>
+
+      <div class="card auth-card">
 
       <div class="tabs">
-        <button type="button" class="tab-btn active" data-tab="login">Entrar</button>
+        <button type="button" class="tab-btn active" data-tab="login">Iniciar Sesión</button>
         <button type="button" class="tab-btn" data-tab="registro">Crear Cuenta</button>
-        <button type="button" class="tab-btn" data-tab="recuperar">Recuperar</button>
       </div>
 
       <p id="auth-mensaje" class="muted" style="margin-bottom: 10px;"></p>
@@ -29,7 +50,10 @@
         <input type="email" id="login-correo" required autocomplete="email" placeholder="tu@correo.com" />
         <label class="muted" for="login-pass">Contraseña</label>
         <input type="password" id="login-pass" required autocomplete="current-password" placeholder="••••••••" />
-        <button type="submit" class="btn">Iniciar Sesión</button>
+        <button type="submit" class="btn">Entrar con mi cuenta</button>
+        <button type="button" id="btn-olvide-password" class="auth-forgot-btn">
+          ¿Olvidaste tu contraseña? Recuperar cuenta
+        </button>
       </form>
 
       <form id="form-registro" class="hidden">
@@ -38,184 +62,142 @@
         <label class="muted" for="reg-correo">Correo electrónico</label>
         <input type="email" id="reg-correo" required autocomplete="email" placeholder="tu@correo.com" />
         <label class="muted" for="reg-pass">Contraseña</label>
-        <input type="password" id="reg-pass" required autocomplete="new-password" placeholder="••••••••" />
+        <input type="password" id="reg-pass" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" />
         <label class="muted" for="reg-secreto">Palabra secreta (para recuperar cuenta)</label>
-        <input type="text" id="reg-secreto" required autocomplete="off" placeholder="Ej: nombre de tu mascota" />
-        <button type="submit" class="btn">Registrarme</button>
+        <input type="text" id="reg-secreto" required minlength="3" autocomplete="off" placeholder="Ej: nombre de tu mascota" />
+        <p class="muted auth-secret-hint">Sirve para recuperar tu cuenta si olvidas la contraseña.</p>
+        <button type="submit" class="btn">Crear mi cuenta</button>
       </form>
-
-      <form id="form-recuperar" class="hidden">
-        <label class="muted" for="rec-correo">Correo registrado</label>
-        <input type="email" id="rec-correo" required autocomplete="email" placeholder="tu@correo.com" />
-        <label class="muted" for="rec-secreto">Palabra secreta</label>
-        <input type="text" id="rec-secreto" required autocomplete="off" placeholder="Tu palabra secreta" />
-        <label class="muted" for="rec-pass">Nueva contraseña</label>
-        <input type="password" id="rec-pass" required autocomplete="new-password" placeholder="Nueva contraseña" />
-        <button type="submit" class="btn">Actualizar Contraseña</button>
-      </form>
+      </div>
     </div>
 
     <!-- VISTA PRINCIPAL DE LA APP -->
     <div id="app-view" class="hidden">
-      <div class="top-bar">
-        <div>
-          <h2 id="saludo-usuario">Hola</h2>
-          <select id="selector-perfil" style="margin: 4px 0 0; padding: 6px 10px; font-size: 0.8rem;">
-            <option value="propio">Mi cuenta</option>
-          </select>
+      <!-- MINI-PLAYER FLOTANTE DE ENTRENO MINIMIZADO -->
+      <button type="button" id="barra-entreno-minimizada" class="minimized-workout-bar hidden">
+        <div class="min-workout-main">
+          <span class="min-workout-left">
+            <span class="min-workout-dot" aria-hidden="true"></span>
+            <span class="min-workout-texts">
+              <strong id="min-entreno-nombre">Entrenamiento en curso</strong>
+              <span id="min-entreno-series" class="muted">0 / 0 series</span>
+            </span>
+          </span>
+          <span class="min-workout-right">
+            <strong id="min-entreno-tiempo">00:00</strong>
+            <span class="min-workout-open">Abrir</span>
+          </span>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
-          <button type="button" id="btn-salir" class="icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión">✕</button>
+        <div class="min-workout-progress-wrap">
+          <div id="min-entreno-progreso" class="min-workout-progress-fill" style="width: 0%;"></div>
         </div>
-      </div>
+      </button>
 
-      <!-- SECCIÓN 1: ENTRENAR HOY -->
+      <!-- SECCIÓN 1: ENTRENO Y RUTINAS -->
       <section id="sec-entrenar">
-        <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-            <div>
-              <span class="badge" id="badge-estado-entreno">Listo para entrenar</span>
-              <h3 id="titulo-entreno-hoy" style="margin-top: 8px; font-size: 1.3rem;">Entrenamiento de Hoy</h3>
-              <p id="subtitulo-entreno-hoy" class="muted" style="margin: 4px 0 12px;">Selecciona el día o inicia tu rutina programada</p>
-            </div>
-            <button type="button" id="btn-cancelar-entreno" class="btn btn-danger btn-sm hidden">
-              ✕ Salir
-            </button>
+        <div id="entreno-view-header" class="view-header">
+          <div>
+            <h2 class="view-title">Entrenar</h2>
+            <p id="etiqueta-hoy" class="view-sub muted"></p>
           </div>
-
-          <!-- Selector rápido por si quieres entrenar la rutina de otro día -->
-          <div id="caja-selector-dia-entreno" style="margin-bottom: 10px;">
-            <label class="muted" for="select-dia-entreno" style="font-size: 0.8rem;">¿Qué día de rutina quieres entrenar hoy?</label>
-            <select id="select-dia-entreno" style="margin-bottom: 6px;">
-              <option value="auto">Automático (Según el día de hoy)</option>
-              <option value="1">Lunes</option>
-              <option value="2">Martes</option>
-              <option value="3">Miércoles</option>
-              <option value="4">Jueves</option>
-              <option value="5">Viernes</option>
-              <option value="6">Sábado</option>
-              <option value="7">Domingo</option>
-            </select>
+          <div class="view-header-actions">
+            <button type="button" id="btn-restaurar-horario" class="btn-link-amber hidden">Restaurar</button>
+            <button type="button" id="btn-toggle-nueva-rutina" class="btn-rutina-nueva">+ Rutina</button>
           </div>
-
-          <!-- Barra de progreso en vivo -->
-          <div id="progreso-entreno-wrap" class="hidden" style="margin-bottom: 8px;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
-              <span class="muted">Progreso de la sesión</span>
-              <strong id="texto-progreso-series">0/0 series</strong>
-            </div>
-            <div class="progress-bar-wrap">
-              <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
-            </div>
-          </div>
-
-          <button type="button" id="btn-iniciar-entreno" class="btn">⚡ Empezar Entrenamiento</button>
         </div>
 
-        <div id="contenedor-series-vivo"></div>
+        <!-- Tarjeta de inicio / Semana Flexible -->
+        <div id="tarjeta-inicio-entreno" class="week-wrap-block">
+          <div class="card week-strip-card">
+            <div id="tira-semana" class="week-strip" role="tablist" aria-label="Días de la semana">
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+              <div class="gt-skel-day"><span class="gt-skel gt-skel-day-lbl"></span><span class="gt-skel gt-skel-ring"></span></div>
+            </div>
+          </div>
 
-        <button type="button" id="btn-guardar-sesion" class="btn hidden" style="margin-top: 12px;">
-          ✓ Finalizar y Guardar Entrenamiento
-        </button>
-        <button type="button" id="btn-cancelar-entreno-abajo" class="btn btn-danger hidden" style="margin-top: 10px;">
-          ✕ Salir sin guardar entrenamiento
-        </button>
+          <div id="dia-seleccionado-detalle" class="selected-day-card">
+            <div class="selected-day-top">
+              <div style="flex: 1; min-width: 0;">
+                <p id="dia-seleccionado-sub" class="selected-day-sub"><span class="gt-skel gt-skel-sub"></span></p>
+                <h3 id="titulo-entreno-hoy"><span class="gt-skel gt-skel-title"></span></h3>
+                <p id="subtitulo-entreno-hoy" class="muted selected-day-desc"><span class="gt-skel gt-skel-desc"></span></p>
+              </div>
+              <button type="button" id="btn-dia-opciones" class="routine-dots-circle hidden" aria-label="Opciones de rutina">•••</button>
+            </div>
+
+            <button type="button" id="btn-iniciar-entreno" class="btn">▶ Empezar ahora</button>
+          </div>
+        </div>
+
+        <!-- RUTINAS Y DÍAS (integrado dentro de Entreno) -->
+        <div id="sec-rutinas" class="rutinas-en-entreno">
+          <div class="rutinas-section-header">
+            <h3 class="bloque-titulo">Mis Rutinas</h3>
+            <span class="muted rutinas-hint">Toca ▶ para iniciar</span>
+          </div>
+
+          <div id="lista-rutinas" class="rutinas-lista rutinas-grid-2x2">
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+            <div class="gt-skel-card" aria-hidden="true">
+              <div class="gt-skel-card-top"><span class="gt-skel gt-skel-badge"></span></div>
+              <span class="gt-skel gt-skel-title-sm"></span>
+              <div class="gt-skel-card-foot"><span class="gt-skel gt-skel-meta"></span><span class="gt-skel gt-skel-circle"></span></div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <!-- SECCIÓN 2: RUTINAS Y DÍAS -->
-      <section id="sec-rutinas" class="hidden">
-        <div class="card">
-          <h3>Crear Día de Rutina</h3>
-          <input type="text" id="rutina-nombre" placeholder="Ej: Torso A / Pierna A" />
-          <select id="rutina-dia">
-            <option value="1">Lunes</option>
-            <option value="2">Martes</option>
-            <option value="3">Miércoles</option>
-            <option value="4">Jueves</option>
-            <option value="5">Viernes</option>
-            <option value="6">Sábado</option>
-            <option value="7">Domingo</option>
-          </select>
-          <button type="button" id="btn-crear-rutina" class="btn">Guardar Día</button>
-        </div>
-
-        <div class="card">
-          <h3>Asignar Ejercicio a Día</h3>
-          <select id="asig-rutina"></select>
-          <select id="asig-ejercicio"></select>
-          <label class="muted" for="asig-series">Series objetivo</label>
-          <input type="number" id="asig-series" value="3" min="1" max="10" />
-          <button type="button" id="btn-asignar-ejercicio" class="btn">Agregar a la Rutina</button>
-        </div>
-
-        <div id="lista-rutinas"></div>
-      </section>
-
-      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS + IMPORTAR JSON -->
-      <section id="sec-ejercicios" class="hidden">
-        <div id="card-importar-json" class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
-            <div>
-              <h3>Gestión de Datos (JSON)</h3>
-              <p class="muted" style="font-size: 0.82rem; margin-top: 2px;">Carga o reinicia tus rutinas rápidamente</p>
+      <!-- SECCIÓN 2: HISTORIAL Y PROGRESO -->
+      <section id="sec-historial" class="hidden">
+        <div class="view-header">
+          <h2 class="view-title">Historial</h2>
+          <div class="view-header-actions">
+            <button type="button" id="btn-descargar-csv" class="btn-header-pill" title="Exportar historial a CSV">📥 CSV</button>
+            <div class="header-subtabs" role="tablist" aria-label="Vistas de historial">
+              <button type="button" id="subtab-hist-btn" class="tab-btn active" data-subtab-hist="lista" role="tab" aria-selected="true">Carpetas</button>
+              <button type="button" id="subtab-prog-btn" class="tab-btn" data-subtab-hist="graficas" role="tab" aria-selected="false">Gráficas</button>
             </div>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
-            <label class="btn btn-outline" style="cursor: pointer; margin: 0; font-size: 0.85rem;">
-              📂 Subir .JSON
-              <input type="file" id="jsonFileInput" accept=".json,application/json" style="display: none;" />
-            </label>
-            <button type="button" id="btn-cargar-plantilla" class="btn" style="font-size: 0.85rem;">
-              ⚡ Pack Base
-            </button>
-          </div>
-          <!-- Botón para limpiar todo de golpe -->
-          <button type="button" id="btn-limpiar-todo" class="btn btn-danger" style="font-size: 0.85rem; width: 100%;">
-            🗑️ Eliminar todos los ejercicios y rutinas
-          </button>
         </div>
-        <div id="card-nuevo-ejercicio" class="card">
-          <h3>Nuevo Ejercicio</h3>
-          <input type="text" id="ej-nombre" placeholder="Ej: Press de Banca" />
-          <select id="ej-grupo">
-            <option value="Pecho">Pecho</option>
-            <option value="Espalda">Espalda</option>
-            <option value="Pierna">Pierna / Glúteo</option>
-            <option value="Hombro">Hombro</option>
-            <option value="Brazo">Brazo</option>
-          </select>
-          <button type="button" id="btn-crear-ejercicio" class="btn">Guardar Ejercicio</button>
-        </div>
-        <div id="lista-ejercicios"></div>
-      </section>
 
-      <!-- SECCIÓN 4: PROGRESO, HISTORIAL SEMANA/MES, CSV Y COMPARTIR -->
-      <section id="sec-progreso" class="hidden">
-        <!-- HISTORIAL SEMANAL Y MENSUAL -->
-        <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3>Resumen de Actividad</h3>
-          </div>
-
-          <div class="tabs" style="margin-bottom: 14px;">
-            <button type="button" class="tab-btn active" data-rango-hist="semana">Esta Semana</button>
-            <button type="button" class="tab-btn" data-rango-hist="mes">Este Mes</button>
-          </div>
-
-          <div class="stats-grid">
+        <div id="panel-historial-lista">
+          <div class="stats-grid hist-stats-bar">
             <div class="stat-box">
-              <span class="muted" style="font-size: 0.72rem;">Días Activos</span>
-              <strong id="stat-dias">0</strong>
+              <strong id="stat-sesiones">0</strong>
+              <span class="muted">Sesiones</span>
             </div>
             <div class="stat-box">
-              <span class="muted" style="font-size: 0.72rem;">Series Totales</span>
-              <strong id="stat-series">0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="muted" style="font-size: 0.72rem;">Volumen (kg)</span>
               <strong id="stat-volumen">0</strong>
+              <span class="muted">Volumen</span>
             </div>
+            <div class="stat-box">
+              <strong id="stat-semana">0/0</strong>
+              <span class="muted">Esta semana</span>
+            </div>
+          </div>
+
+          <div class="tabs hist-folder-tabs" role="tablist" aria-label="Organizar historial">
+            <button type="button" id="hist-mode-routine" class="tab-btn active" data-hist-mode="routine" role="tab" aria-selected="true">📁 Por Rutina</button>
+            <button type="button" id="hist-mode-date" class="tab-btn" data-hist-mode="date" role="tab" aria-selected="false">📅 Por Fecha</button>
           </div>
 
           <div id="contenedor-historial-fechas">
@@ -223,55 +205,315 @@
           </div>
         </div>
 
-        <div class="card">
-          <h3>Progreso Mensual de Cargas</h3>
-          <select id="filtro-ejercicio-grafico"></select>
-          <canvas id="grafico-pesos" height="210"></canvas>
+        <div id="panel-historial-graficas" class="hidden">
+          <div class="card">
+            <label class="muted chart-select-label" for="filtro-ejercicio-grafico">Ejercicio</label>
+            <select id="filtro-ejercicio-grafico"></select>
+            <div class="metric-tabs" role="group" aria-label="Métrica del gráfico">
+              <button type="button" class="metric-btn active" data-metrica-grafico="peso_maximo" aria-pressed="true">Peso Máx</button>
+              <button type="button" class="metric-btn" data-metrica-grafico="volumen" aria-pressed="false">Volumen</button>
+              <button type="button" class="metric-btn" data-metrica-grafico="e1rm" aria-pressed="false">1RM Est.</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="chart-card-header chart-card-header-v4">
+              <div>
+                <p id="titulo-grafico-progreso" class="muted chart-metric-sub">Mejor peso (PR)</p>
+                <strong id="badge-pr-grafico" class="chart-best-big">--</strong>
+              </div>
+              <span id="chart-sessions-count" class="chart-sessions-pill">0 sesiones</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="grafico-pesos" height="210"></canvas>
+              <div id="svg-chart-fallback" class="chart-svg-wrap hidden"></div>
+              <div id="grafico-estado-vacio" class="chart-empty hidden">
+                <p class="muted">Aún no hay series registradas para este ejercicio.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 3: CATÁLOGO DE EJERCICIOS -->
+      <section id="sec-ejercicios" class="hidden">
+        <div class="view-header">
+          <h2 class="view-title">Ejercicios</h2>
+          <div class="view-header-actions">
+            <button type="button" id="btn-import-json-ex" class="btn-header-pill" title="Importar o gestionar JSON">📂 JSON</button>
+            <button type="button" id="btn-toggle-ex-view" class="icon-btn" title="Alternar carpetas / cuadrícula" aria-label="Alternar carpetas o cuadrícula">
+              <svg id="icon-ex-view-grouped" class="ex-view-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"/></svg>
+              <svg id="icon-ex-view-grid" class="ex-view-icon hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+            </button>
+            <button type="button" id="btn-toggle-nuevo-ejercicio" class="btn btn-crear-ej">+ Nuevo</button>
+          </div>
         </div>
 
-        <div class="card">
-          <h3>Exportar Historial</h3>
-          <p class="muted" style="margin-bottom: 10px;">Descarga todas tus series registradas en un archivo CSV.</p>
-          <button type="button" id="btn-descargar-csv" class="btn btn-outline">📥 Descargar CSV</button>
+        <div class="search-input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+          </svg>
+          <input type="search" id="buscar-ejercicio" placeholder="Buscar ejercicio o músculo..." aria-label="Buscar ejercicio" />
+          <button type="button" id="btn-clear-ex-search" class="search-clear-btn hidden" aria-label="Limpiar búsqueda">✕</button>
         </div>
 
+        <div id="filtros-grupo-ejercicios" class="muscle-filters hidden" role="group" aria-label="Filtrar por grupo muscular"></div>
+
+        <div id="lista-ejercicios" class="ejercicios-lista"></div>
+
+        <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
+      </section>
+
+      <!-- SECCIÓN 4: PERFIL v2, PREFERENCIAS, CUENTA Y COMPARTIR -->
+      <section id="sec-perfil" class="hidden">
+        <div class="view-header">
+          <h2 class="view-title">Perfil</h2>
+        </div>
+        <!-- Aviso de solo lectura cuando se visualiza un perfil compartido -->
+        <div id="perfil-badge-lectura" class="card perfil-lectura-banner hidden">
+          <div>
+            <strong>Modo lectura activo</strong>
+            <p class="muted">Estás viendo el perfil compartido de otro usuario.</p>
+          </div>
+          <button type="button" id="btn-volver-mi-cuenta" class="btn btn-outline btn-sm">Mi cuenta</button>
+        </div>
+
+        <!-- Cabecera estilo perfil -->
+        <div class="card perfil-hero-card">
+          <div class="perfil-hero-top">
+            <div id="perfil-avatar" class="perfil-avatar" aria-hidden="true">G</div>
+            <div class="perfil-hero-info">
+              <h3 id="saludo-usuario">Hola</h3>
+              <p id="perfil-correo" class="muted perfil-correo"></p>
+              <p id="perfil-desde" class="muted perfil-desde"></p>
+            </div>
+          </div>
+
+          <div id="perfil-stats" class="perfil-stats-grid">
+            <div class="perfil-stat-item"><strong>0</strong><span>Entrenos</span></div>
+            <div class="perfil-stat-item"><strong>0</strong><span>Volumen kg</span></div>
+            <div class="perfil-stat-item"><strong>0</strong><span>Racha días</span></div>
+            <div class="perfil-stat-item"><strong>0</strong><span>Récords</span></div>
+          </div>
+
+          <button type="button" id="btn-editar-perfil" class="btn btn-outline perfil-edit-btn">Editar perfil</button>
+        </div>
+
+        <!-- Mis datos -->
+        <div class="perfil-bloque">
+          <h3 class="bloque-titulo perfil-subtitulo">Mis datos</h3>
+          <div id="perfil-mis-datos" class="perfil-datos-grid"></div>
+        </div>
+
+        <!-- Preferencias -->
+        <div id="card-perfil-preferencias" class="card perfil-pref-card">
+          <h3>Preferencias</h3>
+          <div class="perfil-pref-grupo">
+            <p class="perfil-pref-label">Descanso por defecto</p>
+            <p class="muted perfil-pref-desc">Tiempo inicial del temporizador entre series</p>
+            <div id="pref-descanso-btns" class="perfil-rest-grid" role="group" aria-label="Descanso por defecto"></div>
+          </div>
+          <div id="pref-toggles" class="perfil-toggles-list"></div>
+        </div>
+
+        <!-- Cuenta -->
+        <div id="card-perfil-cuenta" class="card perfil-cuenta-card">
+          <button type="button" id="btn-cambiar-password" class="perfil-list-row">
+            <span>
+              <strong>Cambiar contraseña</strong>
+              <span class="muted">Valida tu clave actual y actualízala</span>
+            </span>
+            <span class="perfil-row-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" id="btn-salir" class="perfil-list-row perfil-list-row-danger">
+            <span>
+              <strong>Cerrar sesión</strong>
+              <span class="muted">Salir o cambiar de cuenta</span>
+            </span>
+            <span class="perfil-row-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+
+        <!-- Perfiles compartidos -->
         <div class="card">
-          <h3>Modo Compartido</h3>
-          <p class="muted" style="margin-bottom: 8px;">Autoriza a otro usuario por correo para ver tu progreso.</p>
-          <input type="email" id="compartir-correo" placeholder="Correo de la otra persona" />
-          <button type="button" id="btn-invitar" class="btn">Enviar Invitación</button>
-          <div id="lista-solicitudes" style="margin-top: 14px;"></div>
+          <h3>Perfiles compartidos</h3>
+          <p class="muted" style="margin-top: 4px; margin-bottom: 10px;">Cambia de cuenta visible o gestiona quién comparte su progreso contigo.</p>
+          <label class="muted" for="selector-perfil">Perfil visible</label>
+          <select id="selector-perfil">
+            <option value="propio">Mi cuenta</option>
+          </select>
+
+          <div class="perfil-compartir-invite">
+            <input type="email" id="compartir-correo" placeholder="Correo de la otra persona" aria-label="Correo para invitar" />
+            <button type="button" id="btn-invitar" class="btn btn-sm">Invitar</button>
+          </div>
+
+          <div id="lista-solicitudes" class="perfil-compartir-bloque"></div>
+          <div id="lista-compartidos-activos" class="perfil-compartir-bloque"></div>
+        </div>
+
+        <!-- Datos y respaldo -->
+        <div id="card-datos-respaldo" class="card">
+          <h3>Datos y respaldo</h3>
+          <p class="muted" style="margin-top: 4px; margin-bottom: 12px;">Exporta tu historial a CSV o importa rutinas/ejercicios en JSON.</p>
+          <div class="perfil-backup-grid">
+            <button type="button" id="btn-perfil-exportar-csv" class="btn btn-outline">📥 Exportar CSV</button>
+            <button type="button" id="btn-perfil-importar-json" class="btn btn-outline">📂 Importar JSON</button>
+          </div>
+        </div>
+
+        <!-- Modo desarrollador (opcional) -->
+        <div id="perfil-dev-row" class="perfil-dev-row">
+          <div>
+            <strong>Modo desarrollador</strong>
+            <p class="muted">Estado de sesión, preferencias y esquema</p>
+          </div>
+          <button type="button" id="btn-toggle-dev-mode" class="gt-switch" role="switch" aria-checked="false" aria-label="Activar modo desarrollador">
+            <span class="gt-switch-thumb"></span>
+          </button>
+        </div>
+        <div id="perfil-dev-panel" class="card perfil-dev-panel hidden">
+          <h4>Diagnóstico técnico</h4>
+          <div id="perfil-dev-info" class="perfil-dev-info"></div>
         </div>
       </section>
     </div>
   </div>
 
-  <!-- CRONÓMETRO FLOTANTE DE 2 MINUTOS -->
-  <div id="barra-cronometro" class="timer-banner hidden">
-    <span>⏱️ Descanso: <strong id="tiempo-restante">02:00</strong></span>
-    <button type="button" id="btn-saltar-timer" class="btn btn-outline btn-sm" style="color: inherit;">Saltar</button>
+  <!-- ENTRENAMIENTO ACTIVO A PANTALLA COMPLETA -->
+  <div id="active-workout-overlay" class="aw-overlay hidden">
+    <div class="aw-overlay-shell">
+      <div id="cabecera-entreno-fija" class="aw-sticky-header">
+        <div class="aw-header-row">
+          <button type="button" id="btn-minimizar-entreno" class="btn-icon-min" title="Minimizar sesión" aria-label="Minimizar sesión">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+          </button>
+
+          <div class="aw-header-center">
+            <h3 id="titulo-rutina-activa">Entrenamiento</h3>
+            <div class="aw-header-clock">
+              <span id="tiempo-transcurrido">00:00</span>
+              <span id="aviso-90min" class="aw-90min-pill hidden" role="status">≥90m</span>
+            </div>
+          </div>
+
+          <div class="aw-header-right">
+            <button type="button" id="btn-abrir-descanso" class="aw-rest-open-btn" title="Abrir descanso" aria-label="Abrir cronómetro de descanso">⏱</button>
+            <button type="button" id="btn-finalizar-entreno" class="btn btn-sm aw-finish-btn">Terminar</button>
+          </div>
+        </div>
+
+        <div class="aw-progress-3px">
+          <div id="barra-progreso-series" class="progress-bar-fill" style="width: 0%;"></div>
+        </div>
+
+        <div class="aw-mode-bar">
+          <div class="aw-metrics-inline">
+            <span class="muted">Vol <strong id="aw-volumen-vivo">0 kg</strong></span>
+            <span class="muted">•</span>
+            <span class="muted">Series <strong id="aw-series-vivo">0/0</strong></span>
+          </div>
+          <div class="aw-mode-switch" role="group" aria-label="Modo de visualización">
+            <button type="button" id="btn-aw-enfoque" class="aw-mode-btn active" data-aw-mode="focus" aria-pressed="true">Enfoque</button>
+            <button type="button" id="btn-aw-lista" class="aw-mode-btn" data-aw-mode="list" aria-pressed="false">Lista</button>
+          </div>
+        </div>
+
+        <div id="aw-exercise-stepper" class="aw-stepper" role="tablist" aria-label="Ejercicios de la sesión"></div>
+      </div>
+
+      <div id="contenedor-series-vivo" class="aw-exercises-scroll"></div>
+
+      <!-- TEMPORIZADOR DE DESCANSO ACOPLADO -->
+      <div id="barra-cronometro" class="timer-banner timer-banner-docked hidden">
+        <div class="timer-header">
+          <div class="timer-title-wrap">
+            <span class="timer-dot" aria-hidden="true"></span>
+            <span class="timer-label">Descanso</span>
+            <button type="button" id="btn-rest-presets" class="timer-presets-btn" aria-expanded="false">Duración ▾</button>
+          </div>
+          <button type="button" id="btn-minimizar-timer" class="timer-min-btn" title="Minimizar descanso" aria-label="Minimizar descanso">—</button>
+        </div>
+
+        <div class="timer-display-wrap">
+          <strong id="tiempo-restante">01:30</strong>
+          <div class="timer-progress-wrap">
+            <div id="barra-progreso-descanso" class="timer-progress-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div class="timer-controls timer-controls-4">
+          <button type="button" id="btn-rest-minus" class="btn btn-outline btn-sm">-15s</button>
+          <button type="button" id="btn-rest-plus" class="btn btn-outline btn-sm">+15s</button>
+          <button type="button" id="btn-pausar-timer" class="btn btn-outline btn-sm">Pausar</button>
+          <button type="button" id="btn-saltar-timer" class="btn btn-sm">Saltar</button>
+        </div>
+
+        <div id="rest-presets-drawer" class="timer-presets-drawer hidden">
+          <button type="button" class="timer-preset-pill" data-rest-preset="60">60s</button>
+          <button type="button" class="timer-preset-pill" data-rest-preset="90">90s</button>
+          <button type="button" class="timer-preset-pill" data-rest-preset="120">120s</button>
+          <button type="button" class="timer-preset-pill" data-rest-preset="180">180s</button>
+        </div>
+      </div>
+
+      <div id="aw-bottom-bar" class="aw-bottom-bar hidden"></div>
+    </div>
+  </div>
+
+  <!-- PÍLDORA FLOTANTE MINIMIZADA DE DESCANSO -->
+  <div id="pildora-descanso" class="rest-pill hidden">
+    <button type="button" id="btn-expandir-timer" class="rest-pill-time" title="Expandir descanso">
+      <span>⏱</span>
+      <strong id="tiempo-restante-pildora">02:00</strong>
+    </button>
+    <button type="button" id="btn-saltar-pildora" class="rest-pill-skip">Saltar</button>
   </div>
 
   <!-- BARRA DE NAVEGACIÓN INFERIOR CON ÍCONOS -->
   <nav id="nav-inferior" class="bottom-nav hidden">
     <button type="button" class="nav-item active" data-sec="entrenar">
-      <span class="nav-icon">⚡</span>
-      <span>Entrenar</span>
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+      </span>
+      <span>Entreno</span>
     </button>
-    <button type="button" class="nav-item" data-sec="rutinas">
-      <span class="nav-icon">📅</span>
-      <span>Rutinas</span>
+    <button type="button" class="nav-item" data-sec="historial">
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+      </span>
+      <span>Historial</span>
     </button>
     <button type="button" class="nav-item" data-sec="ejercicios">
-      <span class="nav-icon">🏋️</span>
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm0 5.25h.007v.008H3.75V12zm0 5.25h.007v.008H3.75v-.008z"/></svg>
+      </span>
       <span>Ejercicios</span>
     </button>
-    <button type="button" class="nav-item" data-sec="progreso">
-      <span class="nav-icon">📈</span>
-      <span>Progreso</span>
+    <button type="button" class="nav-item" data-sec="perfil">
+      <span class="nav-icon" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+      </span>
+      <span>Perfil</span>
     </button>
   </nav>
 
+  <!-- BOTTOM SHEET REUTILIZABLE -->
+  <div id="gt-sheet-backdrop" class="gt-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Panel de opciones">
+    <div id="gt-sheet" class="gt-sheet">
+      <div class="gt-sheet-topbar">
+        <button type="button" id="gt-sheet-back" class="gt-sheet-back hidden">‹ Volver</button>
+        <span class="gt-sheet-handle" aria-hidden="true"></span>
+        <button type="button" id="gt-sheet-close" class="gt-sheet-close" aria-label="Cerrar panel">✕</button>
+      </div>
+      <div id="gt-sheet-content" class="gt-sheet-content"></div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIONES TOAST -->
+  <div id="gt-toast-container" class="gt-toast-container" aria-live="polite"></div>
+
+  <script type="module" src="js/modules/entreno-ui.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
