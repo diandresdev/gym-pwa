@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-track-v4.0-prod'; // Fase 1 V4: cola offline real con sincronización diferida e idempotencia
+const CACHE_NAME = 'gym-track-v4.1-prod'; // Fase 2 V4: notas técnicas persistentes por ejercicio y entreno activo
 const ASSETS = [
   '/',
   '/index.html',

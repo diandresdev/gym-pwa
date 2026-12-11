@@ -349,7 +349,7 @@ export async function cargarEntrenoDelDia(diaBaseOverride = null) {
           nombre: ej.nombre,
           grupo_muscular: ej.grupo_muscular,
           video_url: ej.video_url || null,
-          nota: '',
+          nota: ej.nota_tecnica || '',
           descanso_segundos: Number(ej.descanso_segundos) || 90,
           series: seriesArr
         };
@@ -386,7 +386,7 @@ function agregarEjercicioEnSesion(ej) {
     nombre: ej.nombre,
     grupo_muscular: ej.grupo_muscular || 'General',
     video_url: ej.video_url || null,
-    nota: '',
+    nota: ej.nota_tecnica || '',
     descanso_segundos: obtenerPreferenciasTimer().descansoDefaultSec,
     series: seriesArr
   });
@@ -408,10 +408,12 @@ function calcularResumenEntrenoVivo() {
   let volumenKg = 0;
   const seriesParaEnviar = [];
   const porEjercicio = [];
+  const notas = {};
 
   estadoEntrenoVivo.ejercicios.forEach(ej => {
     let ejMaxPeso = -1;
     let ejMax1RM = -1;
+    const notaEj = String(ej.nota || '').trim().slice(0, 500);
 
     ej.series.forEach(s => {
       if (s.completada && esSerieValida(s)) {
@@ -441,6 +443,9 @@ function calcularResumenEntrenoVivo() {
     });
 
     if (ejMaxPeso >= 0) {
+      if (notaEj) {
+        notas[String(ej.ejercicio_id)] = notaEj;
+      }
       porEjercicio.push({
         nombre: ej.nombre,
         maxPeso: ejMaxPeso,
@@ -463,6 +468,7 @@ function calcularResumenEntrenoVivo() {
     pendientes,
     volumenKg,
     seriesParaEnviar,
+    notas,
     porEjercicio
   };
 }
@@ -558,7 +564,8 @@ export async function sincronizarColaOffline({ silencioso = true } = {}) {
           sesion_id: item.sesion_id,
           rutina_nombre: item.rutina_nombre,
           duracion_sec: item.duracion_sec,
-          series: item.series
+          series: item.series,
+          notas: item.notas || undefined
         });
         Storage.eliminarSesionDeCola(item.sesion_id);
         sincronizadas++;
@@ -629,7 +636,8 @@ async function ejecutarGuardadoEntreno(btnGuardar = null) {
     sesion_id: sesionId,
     rutina_nombre: resumen.rutinaNombre,
     duracion_sec: resumen.duracionSeg,
-    series: resumen.seriesParaEnviar
+    series: resumen.seriesParaEnviar,
+    notas: Object.keys(resumen.notas || {}).length ? resumen.notas : undefined
   };
 
   const guardarEnColaOffline = async () => {
@@ -788,10 +796,19 @@ function manejarEventosContenedorVivo() {
       abrirSheetOpcionesEjercicioEntreno({
         ejercicio,
         puedeQuitar: estadoEntrenoVivo.ejercicios.length > 1,
-        onGuardarNota: (nota) => {
+        onGuardarNota: async (nota) => {
           ejercicio.nota = nota;
           guardarRespaldoLocal();
           renderizarSeriesEnVivo();
+          if (navigator.onLine && ejercicio.ejercicio_id) {
+            try {
+              await peticionAPI('ejercicios.php', 'POST', {
+                accion: 'guardar_nota',
+                id: ejercicio.ejercicio_id,
+                nota_tecnica: nota
+              });
+            } catch (_) {}
+          }
           mostrarToast(nota ? 'Nota guardada' : 'Nota eliminada', 'info');
         },
         onQuitar: () => {

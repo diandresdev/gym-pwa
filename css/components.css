@@ -209,7 +209,7 @@ body {
 /* =========================================================
    INPUTS Y SELECTS
    ========================================================= */
-input, select {
+input, select, textarea {
   width: 100%;
   min-height: 46px;
   background: var(--input-bg);
@@ -225,7 +225,13 @@ input, select {
   transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-input:focus, select:focus {
+textarea {
+  min-height: 76px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+input:focus, select:focus, textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-glow);
 }
@@ -5023,4 +5029,48 @@ select,
 .btn-sync-now:disabled {
   opacity: 0.65;
   cursor: default;
+}
+
+.ej-detail-note-box {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-subtle);
+}
+
+.ej-detail-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.ej-detail-note-btn {
+  min-height: 44px;
+  padding: 4px 10px;
+  margin: -8px -6px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ej-detail-note-text {
+  font-size: 0.88rem;
+  color: var(--text);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ej-detail-note-empty {
+  font-size: 0.82rem;
 }

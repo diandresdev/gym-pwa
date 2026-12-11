@@ -2,6 +2,24 @@
 require_once __DIR__ . '/config/auth_guard.php';
 date_default_timezone_set('America/Lima');
 
+function obtenerColumnasOpcionalesEjercicios($pdo) {
+    static $cols = null;
+    if ($cols !== null) {
+        return $cols;
+    }
+    $stmt = $pdo->prepare("
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'ejercicios'
+          AND column_name IN ('video_url', 'nota_tecnica')
+    ");
+    $stmt->execute();
+    $lista = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+    $cols = array_flip($lista);
+    return $cols;
+}
+
 $usuario = exigirUsuario($pdo);
 $metodo = $_SERVER['REQUEST_METHOD'];
 
@@ -23,20 +41,13 @@ if ($metodo === 'GET') {
         responderJSON(["rutina" => null, "ejercicios" => []]);
     }
 
-    // Obtener los ejercicios asignados a esta rutina (incluyendo video_url si existe en BD)
-    $stmtCol = $pdo->prepare("
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_schema = current_schema()
-          AND table_name = 'ejercicios'
-          AND column_name = 'video_url'
-        LIMIT 1
-    ");
-    $stmtCol->execute();
-    $campoVideo = $stmtCol->fetchColumn() ? 'e.video_url' : 'NULL AS video_url';
+    // Obtener los ejercicios asignados a esta rutina (incluyendo video_url y nota_tecnica si existen en BD)
+    $colsEj = obtenerColumnasOpcionalesEjercicios($pdo);
+    $campoVideo = isset($colsEj['video_url']) ? 'e.video_url' : 'NULL AS video_url';
+    $campoNota = isset($colsEj['nota_tecnica']) ? 'e.nota_tecnica' : 'NULL AS nota_tecnica';
 
     $stmtEj = $pdo->prepare("
-        SELECT re.ejercicio_id, e.nombre, e.grupo_muscular, {$campoVideo},
+        SELECT re.ejercicio_id, e.nombre, e.grupo_muscular, {$campoVideo}, {$campoNota},
                re.series_objetivo, re.descanso_segundos
         FROM rutina_ejercicios re
         INNER JOIN ejercicios e ON e.id = re.ejercicio_id
@@ -116,6 +127,7 @@ if ($metodo === 'POST') {
     }
 
     $seriesLimpias = [];
+    $notasPorEjercicio = [];
     foreach ($series as $s) {
         if (!is_array($s)) {
             responderJSON(["error" => "Formato de serie no válido"], 400);
@@ -166,10 +178,29 @@ if ($metodo === 'POST') {
             'repeticiones' => $reps,
             'rir' => $rir
         ];
+
+        $notaSerie = trim((string)($s['nota_tecnica'] ?? $s['nota'] ?? ''));
+        if ($notaSerie !== '') {
+            $notasPorEjercicio[$ejercicioId] = $recortar($notaSerie, 500);
+        }
     }
 
-    $idsUnicos = array_values(array_unique(array_column($seriesLimpias, 'ejercicio_id')));
-    if (empty($idsUnicos)) {
+    if (!empty($input['notas']) && is_array($input['notas'])) {
+        foreach ($input['notas'] as $ejKey => $notaRaw) {
+            if (!is_numeric($ejKey)) continue;
+            $ejIdNota = (int)$ejKey;
+            $notaTxt = trim((string)$notaRaw);
+            if ($ejIdNota > 0 && $notaTxt !== '') {
+                $notasPorEjercicio[$ejIdNota] = $recortar($notaTxt, 500);
+            }
+        }
+    }
+
+    $idsUnicos = array_values(array_unique(array_merge(
+        array_column($seriesLimpias, 'ejercicio_id'),
+        array_keys($notasPorEjercicio)
+    )));
+    if (empty($seriesLimpias) || empty($idsUnicos)) {
         responderJSON(["error" => "No hay series válidas para guardar"], 400);
     }
 
@@ -180,6 +211,9 @@ if ($metodo === 'POST') {
     if (count($idsPropios) !== count($idsUnicos)) {
         responderJSON(["error" => "Uno o más ejercicios no te pertenecen o no existen"], 403);
     }
+
+    $colsEj = obtenerColumnasOpcionalesEjercicios($pdo);
+    $conNotaTecnica = isset($colsEj['nota_tecnica']);
 
     try {
         $pdo->beginTransaction();
@@ -207,6 +241,13 @@ if ($metodo === 'POST') {
                 $duracionSec
             ]);
             $guardadas++;
+        }
+
+        if ($conNotaTecnica && !empty($notasPorEjercicio)) {
+            $stmtNota = $pdo->prepare("UPDATE ejercicios SET nota_tecnica = ? WHERE id = ? AND usuario_id = ?");
+            foreach ($notasPorEjercicio as $ejIdNota => $notaTxt) {
+                $stmtNota->execute([$notaTxt, $ejIdNota, $usuario['id']]);
+            }
         }
 
         $pdo->commit();

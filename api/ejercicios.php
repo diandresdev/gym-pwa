@@ -1,22 +1,33 @@
 <?php
 require_once __DIR__ . '/config/auth_guard.php';
 
-function tieneColumnaVideoUrl($pdo) {
-    static $existe = null;
-    if ($existe !== null) {
-        return $existe;
+function obtenerColumnasEjercicios($pdo) {
+    static $cols = null;
+    if ($cols !== null) {
+        return $cols;
     }
     $stmt = $pdo->prepare("
-        SELECT 1
+        SELECT column_name
         FROM information_schema.columns
         WHERE table_schema = current_schema()
           AND table_name = 'ejercicios'
-          AND column_name = 'video_url'
-        LIMIT 1
     ");
     $stmt->execute();
-    $existe = (bool)$stmt->fetchColumn();
-    return $existe;
+    $lista = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+    $cols = array_flip($lista);
+    return $cols;
+}
+
+function normalizarNotaTecnica($raw) {
+    $nota = trim((string)($raw ?? ''));
+    if ($nota === '') {
+        return null;
+    }
+    $len = function_exists('mb_strlen') ? mb_strlen($nota, 'UTF-8') : strlen($nota);
+    if ($len > 500) {
+        responderJSON(["error" => "La nota técnica no puede superar 500 caracteres"], 400);
+    }
+    return $nota;
 }
 
 function validarYResolverVideoUrl($urlRaw) {
@@ -63,14 +74,17 @@ function validarYResolverVideoUrl($urlRaw) {
 
 $usuario = exigirUsuario($pdo);
 $metodo = $_SERVER['REQUEST_METHOD'];
-$conVideoUrl = tieneColumnaVideoUrl($pdo);
+$colsEj = obtenerColumnasEjercicios($pdo);
+$conVideoUrl = isset($colsEj['video_url']);
+$conNotaTecnica = isset($colsEj['nota_tecnica']);
 
 if ($metodo === 'GET') {
     $targetId = obtenerUsuarioObjetivo($pdo, $usuario, $_GET['usuario_id'] ?? null);
     $campoVideo = $conVideoUrl ? "video_url" : "NULL AS video_url";
+    $campoNota = $conNotaTecnica ? "nota_tecnica" : "NULL AS nota_tecnica";
 
     $stmt = $pdo->prepare("
-        SELECT id, nombre, grupo_muscular, equipo, {$campoVideo}
+        SELECT id, nombre, grupo_muscular, equipo, {$campoVideo}, {$campoNota}
         FROM ejercicios
         WHERE usuario_id = ?
         ORDER BY grupo_muscular ASC, nombre ASC
@@ -93,22 +107,33 @@ if ($metodo === 'POST') {
         }
 
         $videoUrl = validarYResolverVideoUrl($input['video_url'] ?? null);
+        $notaTecnica = normalizarNotaTecnica($input['nota_tecnica'] ?? null);
+
+        $colsIns = ['usuario_id', 'nombre', 'grupo_muscular', 'equipo'];
+        $valsIns = [$usuario['id'], $nombre, $grupo, $equipo];
+        $ret = ['id', 'nombre', 'grupo_muscular', 'equipo'];
 
         if ($conVideoUrl) {
-            $stmt = $pdo->prepare("
-                INSERT INTO ejercicios (usuario_id, nombre, grupo_muscular, equipo, video_url)
-                VALUES (?, ?, ?, ?, ?)
-                RETURNING id, nombre, grupo_muscular, equipo, video_url
-            ");
-            $stmt->execute([$usuario['id'], $nombre, $grupo, $equipo, $videoUrl]);
+            $colsIns[] = 'video_url';
+            $valsIns[] = $videoUrl;
+            $ret[] = 'video_url';
         } else {
-            $stmt = $pdo->prepare("
-                INSERT INTO ejercicios (usuario_id, nombre, grupo_muscular, equipo)
-                VALUES (?, ?, ?, ?)
-                RETURNING id, nombre, grupo_muscular, equipo, NULL AS video_url
-            ");
-            $stmt->execute([$usuario['id'], $nombre, $grupo, $equipo]);
+            $ret[] = 'NULL AS video_url';
         }
+
+        if ($conNotaTecnica) {
+            $colsIns[] = 'nota_tecnica';
+            $valsIns[] = $notaTecnica;
+            $ret[] = 'nota_tecnica';
+        } else {
+            $ret[] = 'NULL AS nota_tecnica';
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($colsIns), '?'));
+        $stmt = $pdo->prepare(
+            "INSERT INTO ejercicios (" . implode(', ', $colsIns) . ") VALUES ({$placeholders}) RETURNING " . implode(', ', $ret)
+        );
+        $stmt->execute($valsIns);
         responderJSON($stmt->fetch(), 201);
     }
 
@@ -123,30 +148,66 @@ if ($metodo === 'POST') {
         }
 
         $videoUrl = validarYResolverVideoUrl($input['video_url'] ?? null);
+        $notaTecnica = normalizarNotaTecnica($input['nota_tecnica'] ?? null);
+
+        $sets = ['nombre = ?', 'grupo_muscular = ?', 'equipo = ?'];
+        $params = [$nombre, $grupo, $equipo !== '' ? $equipo : 'Peso libre'];
+        $ret = ['id', 'nombre', 'grupo_muscular', 'equipo'];
 
         if ($conVideoUrl) {
-            $stmt = $pdo->prepare("
-                UPDATE ejercicios
-                SET nombre = ?, grupo_muscular = ?, equipo = ?, video_url = ?
-                WHERE id = ? AND usuario_id = ?
-                RETURNING id, nombre, grupo_muscular, equipo, video_url
-            ");
-            $stmt->execute([$nombre, $grupo, $equipo !== '' ? $equipo : 'Peso libre', $videoUrl, $id, $usuario['id']]);
+            $sets[] = 'video_url = ?';
+            $params[] = $videoUrl;
+            $ret[] = 'video_url';
         } else {
-            $stmt = $pdo->prepare("
-                UPDATE ejercicios
-                SET nombre = ?, grupo_muscular = ?, equipo = ?
-                WHERE id = ? AND usuario_id = ?
-                RETURNING id, nombre, grupo_muscular, equipo, NULL AS video_url
-            ");
-            $stmt->execute([$nombre, $grupo, $equipo !== '' ? $equipo : 'Peso libre', $id, $usuario['id']]);
+            $ret[] = 'NULL AS video_url';
         }
+
+        if ($conNotaTecnica) {
+            $sets[] = 'nota_tecnica = ?';
+            $params[] = $notaTecnica;
+            $ret[] = 'nota_tecnica';
+        } else {
+            $ret[] = 'NULL AS nota_tecnica';
+        }
+
+        $params[] = $id;
+        $params[] = $usuario['id'];
+        $stmt = $pdo->prepare(
+            "UPDATE ejercicios SET " . implode(', ', $sets) . " WHERE id = ? AND usuario_id = ? RETURNING " . implode(', ', $ret)
+        );
+        $stmt->execute($params);
 
         $actualizado = $stmt->fetch();
         if (!$actualizado) {
             responderJSON(["error" => "Ejercicio no encontrado o sin permiso"], 404);
         }
         responderJSON($actualizado);
+    }
+
+    if ($accion === 'guardar_nota') {
+        $id = (int)($input['id'] ?? 0);
+        if (!$id) {
+            responderJSON(["error" => "ID de ejercicio requerido"], 400);
+        }
+
+        $notaTecnica = normalizarNotaTecnica($input['nota_tecnica'] ?? null);
+
+        $check = $pdo->prepare("SELECT id FROM ejercicios WHERE id = ? AND usuario_id = ?");
+        $check->execute([$id, $usuario['id']]);
+        if (!$check->fetch()) {
+            responderJSON(["error" => "Ejercicio no encontrado o sin permiso"], 404);
+        }
+
+        if ($conNotaTecnica) {
+            $stmt = $pdo->prepare("UPDATE ejercicios SET nota_tecnica = ? WHERE id = ? AND usuario_id = ?");
+            $stmt->execute([$notaTecnica, $id, $usuario['id']]);
+        }
+
+        responderJSON([
+            "ok" => true,
+            "id" => $id,
+            "nota_tecnica" => $conNotaTecnica ? $notaTecnica : null
+        ]);
     }
 
     if ($accion === 'eliminar') {

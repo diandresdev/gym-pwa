@@ -338,8 +338,8 @@ export function abrirSheetOpcionesEjercicioEntreno({ ejercicio, puedeQuitar, onG
     </div>
     <form id="aw-ex-nota-form" class="gt-sheet-form">
       <div class="gt-field">
-        <label class="muted" for="aw-ex-nota-input">Nota de sesión (opcional)</label>
-        <input id="aw-ex-nota-input" type="text" maxlength="100" value="${escaparHTML(ejercicio.nota || '')}" placeholder="Ej: Bajar más lento, agarre neutro..." />
+        <label class="muted" for="aw-ex-nota-input">Nota técnica (se guarda para próximas sesiones)</label>
+        <textarea id="aw-ex-nota-input" rows="3" maxlength="500" placeholder="Ej: Bajar más lento, agarre neutro, pausa 1s...">${escaparHTML(ejercicio.nota || '')}</textarea>
       </div>
       <div class="gt-sheet-actions">
         <button type="button" class="btn btn-outline" id="aw-ex-opt-cancel">Cerrar</button>

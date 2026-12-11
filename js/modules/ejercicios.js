@@ -263,12 +263,24 @@ async function abrirDetalleEjercicioSheet(ejId) {
   const renderSheet = (contenidoHistorial) => {
     const videoUrl = ej.video_url || `https://www.tiktok.com/search?q=${encodeURIComponent(ej.nombre)}`;
     const etiquetaVideo = ej.video_url ? '▶ Ver video guardado' : '▶ Ver videos en TikTok';
+    const tieneNota = Boolean(ej.nota_tecnica && String(ej.nota_tecnica).trim());
     openSheet(`
       <div class="ej-detail-head">
         <span class="badge">${escaparHTML(ej.grupo_muscular || 'General')}</span>
         <h3 id="gt-sheet-title" class="gt-sheet-title" style="margin-top: 8px; margin-bottom: 4px;">${escaparHTML(ej.nombre)}</h3>
         ${ej.equipo ? `<p class="muted">${escaparHTML(ej.equipo)}</p>` : ''}
       </div>
+      ${(tieneNota || !soloLectura) ? `
+        <div class="ej-detail-note-box">
+          <div class="ej-detail-note-head">
+            <span>📝 Nota técnica</span>
+            ${!soloLectura ? `<button type="button" class="ej-detail-note-btn" id="ej-sheet-nota">${tieneNota ? 'Editar' : '+ Añadir'}</button>` : ''}
+          </div>
+          ${tieneNota
+            ? `<p class="ej-detail-note-text">${escaparHTML(ej.nota_tecnica)}</p>`
+            : `<p class="muted ej-detail-note-empty">Sin nota técnica guardada todavía.</p>`}
+        </div>
+      ` : ''}
       <div class="ej-detail-history">${contenidoHistorial}</div>
       <div class="ej-detail-actions">
         <button type="button" class="btn btn-outline" id="ej-sheet-ver-video">${escaparHTML(etiquetaVideo)}</button>
@@ -279,6 +291,10 @@ async function abrirDetalleEjercicioSheet(ejId) {
     `, (content) => {
       content.querySelector('#ej-sheet-ver-video')?.addEventListener('click', () => {
         abrirEnlaceVideo(videoUrl);
+      });
+
+      content.querySelector('#ej-sheet-nota')?.addEventListener('click', () => {
+        abrirSheetNotaEjercicio(ej);
       });
 
       content.querySelector('#ej-sheet-ver-grafica')?.addEventListener('click', () => {
@@ -355,6 +371,57 @@ async function abrirDetalleEjercicioSheet(ejId) {
   }
 }
 
+function abrirSheetNotaEjercicio(ej) {
+  if (AppState.esModoLectura() || !ej) return;
+
+  const html = `
+    <h3 id="gt-sheet-title" class="gt-sheet-title">Nota técnica</h3>
+    <p class="muted" style="margin-bottom: 12px;">${escaparHTML(ej.nombre)}</p>
+    <form id="sheet-form-nota-ej" class="gt-sheet-form">
+      <div class="gt-field">
+        <label class="muted" for="sheet-nota-ej-txt">Indicaciones para próximas sesiones</label>
+        <textarea id="sheet-nota-ej-txt" rows="3" maxlength="500" placeholder="Ej: Agarre neutro, bajar en 3s, pausa abajo...">${escaparHTML(ej.nota_tecnica || '')}</textarea>
+      </div>
+      <div class="gt-sheet-actions">
+        <button type="button" class="btn btn-outline" id="sheet-nota-ej-cancel">Cancelar</button>
+        <button type="submit" class="btn" id="sheet-nota-ej-save">Guardar nota</button>
+      </div>
+    </form>
+  `;
+
+  openSheet(html, (content) => {
+    content.querySelector('#sheet-nota-ej-cancel')?.addEventListener('click', goBackSheet);
+    content.querySelector('#sheet-form-nota-ej')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btnSave = content.querySelector('#sheet-nota-ej-save');
+      const notaTxt = content.querySelector('#sheet-nota-ej-txt')?.value.trim() || '';
+      if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.textContent = 'Guardando…';
+      }
+
+      try {
+        const res = await peticionAPI('ejercicios.php', 'POST', {
+          accion: 'guardar_nota',
+          id: ej.id,
+          nota_tecnica: notaTxt
+        });
+        ej.nota_tecnica = res?.nota_tecnica ?? (notaTxt || null);
+        closeSheet();
+        mostrarToast(notaTxt ? 'Nota técnica guardada' : 'Nota técnica eliminada', 'success');
+        await cargarEjercicios();
+        abrirDetalleEjercicioSheet(ej.id);
+      } catch (err) {
+        if (btnSave) {
+          btnSave.disabled = false;
+          btnSave.textContent = 'Guardar nota';
+        }
+        mostrarToast(err.message, 'error');
+      }
+    });
+  });
+}
+
 function abrirSheetEditarEjercicio(ej) {
   if (AppState.esModoLectura() || !ej) return;
   const grupos = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Brazo', 'General'];
@@ -378,6 +445,10 @@ function abrirSheetEditarEjercicio(ej) {
         <label class="muted" for="sheet-edit-ej-video">Enlace de video TikTok / YouTube (opcional)</label>
         <input id="sheet-edit-ej-video" type="url" maxlength="500" value="${escaparHTML(ej.video_url || '')}" placeholder="https://vm.tiktok.com/... (opcional)" />
       </div>
+      <div class="gt-field">
+        <label class="muted" for="sheet-edit-ej-nota">Nota técnica (opcional)</label>
+        <textarea id="sheet-edit-ej-nota" rows="2" maxlength="500" placeholder="Ej: Agarre neutro, escápulas retraídas...">${escaparHTML(ej.nota_tecnica || '')}</textarea>
+      </div>
       <div class="gt-sheet-actions">
         <button type="button" class="btn btn-outline" id="sheet-edit-ej-cancel">Cancelar</button>
         <button type="submit" class="btn" id="sheet-edit-ej-save">Guardar cambios</button>
@@ -393,6 +464,7 @@ function abrirSheetEditarEjercicio(ej) {
       const nombre = content.querySelector('#sheet-edit-ej-nombre')?.value.trim() || '';
       const grupo = content.querySelector('#sheet-edit-ej-grupo')?.value || 'General';
       const videoUrl = content.querySelector('#sheet-edit-ej-video')?.value.trim() || '';
+      const notaTecnica = content.querySelector('#sheet-edit-ej-nota')?.value.trim() || '';
       if (!nombre) return;
 
       if (btnSave) {
@@ -407,7 +479,8 @@ function abrirSheetEditarEjercicio(ej) {
           nombre,
           grupo_muscular: grupo,
           equipo: ej.equipo || 'Peso libre',
-          video_url: videoUrl
+          video_url: videoUrl,
+          nota_tecnica: notaTecnica
         });
         closeSheet();
         mostrarToast('Ejercicio actualizado', 'success');
@@ -448,6 +521,10 @@ function abrirSheetNuevoEjercicio() {
         <label class="muted" for="sheet-ej-video">Enlace de video TikTok / YouTube (opcional)</label>
         <input id="sheet-ej-video" type="url" maxlength="500" placeholder="https://vm.tiktok.com/... (opcional)" />
       </div>
+      <div class="gt-field">
+        <label class="muted" for="sheet-ej-nota">Nota técnica (opcional)</label>
+        <textarea id="sheet-ej-nota" rows="2" maxlength="500" placeholder="Ej: Bajar controlado en 3s..."></textarea>
+      </div>
       <div class="gt-sheet-actions">
         <button type="button" class="btn btn-outline" id="sheet-ej-cancel">Cancelar</button>
         <button type="submit" class="btn" id="sheet-ej-save">Guardar</button>
@@ -463,6 +540,7 @@ function abrirSheetNuevoEjercicio() {
       const nombre = content.querySelector('#sheet-ej-nombre')?.value.trim() || '';
       const grupo = content.querySelector('#sheet-ej-grupo')?.value || 'General';
       const videoUrl = content.querySelector('#sheet-ej-video')?.value.trim() || '';
+      const notaTecnica = content.querySelector('#sheet-ej-nota')?.value.trim() || '';
       if (!nombre) return;
 
       if (btnSave) {
@@ -475,7 +553,8 @@ function abrirSheetNuevoEjercicio() {
           accion: 'crear',
           nombre,
           grupo_muscular: grupo,
-          video_url: videoUrl
+          video_url: videoUrl,
+          nota_tecnica: notaTecnica
         });
         closeSheet();
         mostrarToast(`"${nombre}" añadido`, 'success');
